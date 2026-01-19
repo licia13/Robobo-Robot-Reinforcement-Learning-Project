@@ -8,3 +8,7 @@ tensorflow~=2.13
 
 matplotlib~=3.7
 gymnasium~=0.29
+
+transformers~=4.35.0
+torch~=2.1.0
+Pillow~=10.0.0

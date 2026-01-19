@@ -289,7 +289,7 @@ class RoboboIREnv(gym.Env):
         reward += 0.2 * forward_speed
         
         # Bonus for detecting green
-        reward += 0.5 * (state[7] + state[8])
+        reward += 0.5 * (state[8] + state[9])
         
         # Small penalty for proximity to obstacles
         obstacle_penalty = np.mean(state[:8] ** 2)
