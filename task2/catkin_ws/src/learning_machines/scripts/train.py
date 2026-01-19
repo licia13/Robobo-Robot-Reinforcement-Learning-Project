@@ -69,6 +69,9 @@ def main():
     log_file.write(f"Training Log - Episode | Step | State | Green Detection | ViT Food Score | Action\n")
     log_file.write("=" * 130 + "\n")
 
+    # Set phone tilt to see food
+    rob.set_phone_tilt_blocking(109, 100)
+
     for ep in range(num_episodes):
         obs, _ = env.reset()
         total_reward = 0.0

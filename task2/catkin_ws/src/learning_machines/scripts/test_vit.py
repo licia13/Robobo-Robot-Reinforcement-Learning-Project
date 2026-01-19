@@ -25,9 +25,6 @@ env = RoboboIREnv(rob=rob)
 
 obs, _ = env.reset()
 
-# TODO: Adjust camera angles if needed
-# rob.set_phone_pan(0, 0)
-rob.set_phone_tilt_blocking(26, 100)
 rob.set_phone_tilt_blocking(109, 100)
 
 # Rollout forward
