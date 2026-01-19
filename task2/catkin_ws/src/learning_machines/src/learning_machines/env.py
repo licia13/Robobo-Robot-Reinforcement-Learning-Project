@@ -107,12 +107,13 @@ class RoboboIREnv(gym.Env):
         
         # Check if food was collected
         food_after = self.get_food_count()
-        food_collected = food_before - food_after
+        food_collected = food_after - food_before
         if food_collected > 0:
             self.food_collected_this_episode += food_collected
             print(f"Food collected! Total this episode: {self.food_collected_this_episode}")
 
         collision = self.detect_collision(next_state)
+        wall_proximity = float(max(next_state[:8]))  # assuming first 8 entries are IRs
         if collision:
             print("Collision detected!")
         
@@ -127,7 +128,7 @@ class RoboboIREnv(gym.Env):
         self._step_count += 1
         terminated = False
         truncated = bool(self._step_count >= self._max_steps)
-        return next_state, reward, terminated, truncated, {"food_collected": food_collected}
+        return next_state, reward, terminated, truncated, {"food_collected": food_collected, "wall_proximity": wall_proximity}
 
     def close(self):
         if isinstance(self.rob, SimulationRobobo):
@@ -278,22 +279,35 @@ class RoboboIREnv(gym.Env):
         
         # Huge reward for collecting food
         if food_collected > 0:
-            reward += 10.0 * food_collected
+            reward += 100.0 * food_collected
         
         # Penalty for collision
         if collision:
-            reward -= 5.0
+            reward -= 25.0
         
         # Small reward for moving forward
         forward_speed = (action[0] + action[1]) / 2.0
         reward += 0.2 * forward_speed
-        
+
+        # Time penalty (push speed)
+        reward -= 0.01    # encourages fast collection
+
+        # Wall proximity penalty (prevents wall hugging)
+        wall_proximity = float(np.max(state[:8]))   # IR sensors
+        reward -= 5.0 * (wall_proximity ** 2)
+
         # Bonus for detecting green
-        reward += 0.5 * (state[8] + state[9])
+        green_strength = float(state[8] + state[9])
+        reward += 2.0 * green_strength
+
+        # Only reward forward motion when not near walls
+        forward_speed = (action[0] + action[1]) / 2.0
+        if wall_proximity < 0.3:
+            reward += 0.2 * forward_speed
         
         # Small penalty for proximity to obstacles
-        obstacle_penalty = np.mean(state[:8] ** 2)
-        reward -= 0.1 * obstacle_penalty
+        #obstacle_penalty = np.mean(state[:8] ** 2)
+        #reward -= 0.1 * obstacle_penalty
         
         return float(reward)
 
