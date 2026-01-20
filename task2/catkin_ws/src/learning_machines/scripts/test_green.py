@@ -35,7 +35,8 @@ green_bands = [[] for _ in range(env.num_image_detection_bands)]  # K green dete
 for i in range(n_steps):
     obs, reward, _, _, _ = env.step(np.array([0.8, 1.0]))  # Forward
     # Collect all K green detection bands
-    green_bands.extend(obs[8:])
+    for j in range(env.num_image_detection_bands):
+        green_bands[j].append(obs[8+j])
     img = rob.read_image_front()
     images.append(img)
 
