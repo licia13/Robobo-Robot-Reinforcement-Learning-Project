@@ -77,11 +77,15 @@ class RoboboIREnv(gym.Env):
         self.max_speed = MAX_SPEED_SIM if isinstance(self.rob, SimulationRobobo) else MAX_SPEED_HW
         self.action_duration = 800  # milliseconds
         
+        # Image detection bands (K blocks divided horizontally)
+        self.num_image_detection_bands = 3
+        
         # Action space: continuous wheel speeds
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(2,), dtype=np.float32)
         
-        # Observation space: 8 IR sensors + 1 green detection + 1 ViT food score
-        self.observation_space = spaces.Box(low=0.0, high=1.0, shape=(10,), dtype=np.float32)
+        # Observation space: 8 IR sensors + K green detection bands + 1 ViT food score
+        obs_size = 8 + self.num_image_detection_bands + 1
+        self.observation_space = spaces.Box(low=0.0, high=1.0, shape=(obs_size,), dtype=np.float32)
         
         # Food collection tracking
         self.food_collected_this_episode = 0
@@ -101,25 +105,18 @@ class RoboboIREnv(gym.Env):
     def step(self, action):
         # Check food before action
         food_before = self.get_food_count()
-
-        #current_state = self.extract_state()
-        #prev_green = float(current_state[8] + current_state[9])
-
+        
         self.execute_action(action)
         next_state = self.extract_state()
-
-        #green_now = float(next_state[8] + next_state[9])
-        #delta_green = green_now - prev_green
         
         # Check if food was collected
         food_after = self.get_food_count()
-        food_collected = food_after - food_before
+        food_collected = food_before - food_after
         if food_collected > 0:
             self.food_collected_this_episode += food_collected
             print(f"Food collected! Total this episode: {self.food_collected_this_episode}")
 
         collision = self.detect_collision(next_state)
-        wall_proximity = float(max(next_state[:8]))  # assuming first 8 entries are IRs
         if collision:
             print("Collision detected!")
         
@@ -129,13 +126,12 @@ class RoboboIREnv(gym.Env):
             else self.compute_reward_hardware
         )
         reward = reward_function(next_state, action, collision, food_collected)
-        #reward += 6.0 * delta_green
         
         # Do NOT terminate on collision; only truncate (time-limit) after max steps.
         self._step_count += 1
         terminated = False
         truncated = bool(self._step_count >= self._max_steps)
-        return next_state, reward, terminated, truncated, {"food_collected": food_collected, "wall_proximity": wall_proximity}
+        return next_state, reward, terminated, truncated, {"food_collected": food_collected}
 
     def close(self):
         if isinstance(self.rob, SimulationRobobo):
@@ -161,11 +157,14 @@ class RoboboIREnv(gym.Env):
                 normalized.append(min(max(norm_val, 0.0), 1.0))
         return normalized
 
-    def _detect_green_in_image(self, image: np.ndarray) -> float:
-        """Detect green color in image and return normalized value [0,1].
-        Higher value means more green (food) detected."""
+    def _detect_green_in_image(self, image: np.ndarray) -> np.ndarray:
+        """Detect green color in image and return normalized values [0,1] for K horizontal blocks.
+        
+        Divides the image into K blocks horizontally and returns a detection value for each block.
+        Higher value means more green (food) detected in that block.
+        """
         if image is None or image.size == 0:
-            return 0.0
+            return np.zeros(self.num_image_detection_bands, dtype=np.float32)
         
         # Convert BGR to HSV
         hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
@@ -178,10 +177,26 @@ class RoboboIREnv(gym.Env):
         # Create mask for green pixels
         mask = cv2.inRange(hsv, lower_green, upper_green)
         
-        # Calculate percentage of green pixels
-        green_ratio = np.sum(mask > 0) / mask.size
+        # Get image dimensions
+        height, width = mask.shape
+        block_width = width // self.num_image_detection_bands
         
-        return float(np.clip(green_ratio * 5.0, 0.0, 1.0))  # Scale up and clip
+        # Calculate green ratio for each horizontal block
+        green_values = []
+        for i in range(self.num_image_detection_bands):
+            start_col = i * block_width
+            end_col = (i + 1) * block_width if i < self.num_image_detection_bands - 1 else width
+            
+            block_mask = mask[:, start_col:end_col]
+            block_size = block_mask.size
+            
+            if block_size > 0:
+                green_ratio = np.sum(block_mask > 0) / block_size
+                green_values.append(float(np.clip(green_ratio * 5.0, 0.0, 1.0)))
+            else:
+                green_values.append(0.0)
+        
+        return np.array(green_values, dtype=np.float32)
 
     def _detect_food_with_vit(self, image: np.ndarray) -> float:
         """Detect food in image using Vision Transformer (ViT) model.
@@ -225,20 +240,20 @@ class RoboboIREnv(gym.Env):
             return 0.0
 
     def extract_state(self) -> np.ndarray:
-        """Read IRs and camera, return 10-element state: 8 IRs + green detection + ViT food score."""
+        """Read IRs and camera, return state: 8 IRs + K green detection bands + ViT food score."""
         ir_values = self.rob.read_irs()
 
         state = self.normalize_irs(ir_values, self.sensor_min_values, self.sensor_max_values)
         
         try:
             image = self.rob.read_image_front()
-            green_value = self._detect_green_in_image(image)
+            green_values = self._detect_green_in_image(image)
             vit_food_score = self._detect_food_with_vit(image)
         except:
-            green_value = 0.0
+            green_values = np.zeros(self.num_image_detection_bands, dtype=np.float32)
             vit_food_score = 0.0
         
-        state.append(green_value)
+        state.extend(green_values)
         state.append(vit_food_score)
         return np.array(state, dtype=np.float32)
 
@@ -277,41 +292,31 @@ class RoboboIREnv(gym.Env):
         - Small reward for forward movement
         - Bonus for approaching green (food)
         """
-
         reward = 0.0
-
-        # Food reward
+        
+        # Huge reward for collecting food
         if food_collected > 0:
-            reward += 100.0 * food_collected
-
-        # Collision penalty
+            reward += 10.0 * food_collected
+        
+        # Penalty for collision
         if collision:
-            reward -= 25.0
-
-        # Time penalty
-        reward -= 0.01
-
-        # Wall proximity penalty
-        wall_proximity = float(np.max(state[:8]))  # IR sensors
-        reward -= 5.0 * (wall_proximity ** 2)
-
-        # Action shaping
-        left, right = float(action[0]), float(action[1])
-        forward_speed = (left + right) / 2.0
-        turn = abs(left - right)
-
-        # Forward only when safe; punish pushing when near wall
-        if wall_proximity < 0.3:
-            reward += 0.4 * forward_speed
-        else:
-            reward -= 1.0 * max(0.0, forward_speed)  # punish pushing into wall
-            reward += 0.2 * turn                     # encourage escaping
-
-        # Green bonus, gated by safety
-        green_strength = float(state[8] + state[9])
-        safety_gate = max(0.0, 1.0 - wall_proximity)
-        reward += 2.0 * green_strength * safety_gate
-
+            reward -= 5.0
+        
+        # Small reward for moving forward
+        forward_speed = (action[0] + action[1]) / 2.0
+        reward += 0.2 * forward_speed
+        
+        # Bonus for detecting green (sum all K detection bands)
+        green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
+        reward += 0.5 * green_bonus
+        
+        # Bonus for ViT food score
+        reward += 0.5 * state[8 + self.num_image_detection_bands]
+        
+        # Small penalty for proximity to obstacles
+        obstacle_penalty = np.mean(state[:8] ** 2)
+        reward -= 0.1 * obstacle_penalty
+        
         return float(reward)
 
     def compute_reward_hardware(self, state: np.ndarray, action: np.ndarray, 
@@ -319,43 +324,25 @@ class RoboboIREnv(gym.Env):
         """Hardware reward (food collection not available, focus on green detection)."""
         reward = 0.0
         
-        # Food reward
-        if food_collected > 0:
-            reward += 100.0 * food_collected
-
-        # Collision penalty
+        # Penalty for collision
         if collision:
-            reward -= 25.0
-
-        # Time penalty
-        reward -= 0.01
-
-        # Wall penalty
-        wall_proximity = float(np.max(state[:8]))
-        reward -= 5.0 * (wall_proximity ** 2)
-
-        left, right = float(action[0]), float(action[1])
-        forward_speed = (left + right) / 2.0
-        turn = abs(left - right)
-
-        green_strength = float(state[8] + state[9])
-
-        # Forward motion
-        if wall_proximity < 0.3:
-            reward += 0.4 * forward_speed
-        else:
-            reward -= 1.0 * max(0.0, forward_speed)
-            reward += 0.2 * turn 
-
-        # Encourage forward when food is visible and avoid spinning
-        if green_strength > 0.02 and wall_proximity < 0.3:
-            reward += 2.0 * max(0.0, forward_speed)
-            reward -= 0.5 * turn
-
-        # Penalize spinning when food is visible
-        if green_strength > 0.02:
-            reward -= 0.15 * turn
-
+            reward -= 3.0
+        
+        # Reward for forward movement
+        forward_speed = (action[0] + action[1]) / 2.0
+        reward += 0.2 * forward_speed
+        
+        # Reward for detecting green (sum all K detection bands)
+        green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
+        reward += 1.0 * green_bonus
+        
+        # Reward for ViT food score
+        reward += 0.5 * state[8 + self.num_image_detection_bands]
+        
+        # Penalty for proximity to obstacles
+        obstacle_penalty = np.mean(state[:8] ** 2)
+        reward -= 0.2 * obstacle_penalty
+        
         return float(reward)
 
     @staticmethod
