@@ -30,7 +30,7 @@ def main():
     else:
         raise ValueError("Invalid mode")
 
-    num_episodes = 150
+    num_episodes = 20
     max_steps = 100
 
     env = RoboboIREnv(rob=rob, max_steps=max_steps)

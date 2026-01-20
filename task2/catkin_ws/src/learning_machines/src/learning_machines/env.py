@@ -250,8 +250,8 @@ class RoboboIREnv(gym.Env):
         action: [left_speed, right_speed] in range [-1, 1]
         """
         # Scale normalized actions to actual speed range
-        left_speed = int(action[0] * self.max_speed)
-        right_speed = int(action[1] * self.max_speed)
+        left_speed = - int(action[0] * self.max_speed)
+        right_speed = - int(action[1] * self.max_speed)
         
         # Execute movement
         self.rob.move_blocking(left_speed, right_speed, self.action_duration)
@@ -300,8 +300,7 @@ class RoboboIREnv(gym.Env):
         reward -= 0.5 * adjusted_obstacle_penalty
         # Penalty for collision
         if collision:
-            reward -= 5.0
-        
+            reward -= np.sum(state[:8] ** 4)
         
         # Penalty for turning
         reward += 2.0 * action[0] * action[1]
