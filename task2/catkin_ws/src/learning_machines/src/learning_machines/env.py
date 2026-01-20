@@ -228,12 +228,7 @@ class RoboboIREnv(gym.Env):
         """Read IRs and camera, return 10-element state: 8 IRs + green detection + ViT food score."""
         ir_values = self.rob.read_irs()
 
-        state = []
-        for i, val in enumerate(ir_values):
-            if val is None:
-                state.append(0.0)
-            else:
-                state.append(self.normalize_irs([val], [0.0], [self.sensor_max_values[i]])[0])
+        state = self.normalize_irs(ir_values, self.sensor_min_values, self.sensor_max_values)
         
         try:
             image = self.rob.read_image_front()
