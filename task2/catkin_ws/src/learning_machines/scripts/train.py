@@ -30,7 +30,10 @@ def main():
     else:
         raise ValueError("Invalid mode")
 
-    env = RoboboIREnv(rob=rob)
+    num_episodes = 150
+    max_steps = 100
+
+    env = RoboboIREnv(rob=rob, max_steps=max_steps)
 
     # create a small sample to infer dims
     sample_obs, _ = env.reset()
@@ -43,8 +46,6 @@ def main():
         agent.load_model(INIT_MODEL_PATH)
         print(f"Initialized training from model: {INIT_MODEL_PATH}")
 
-    num_episodes = 150
-    max_steps = 10
     stats = []
 
     # Make logging directory
@@ -87,7 +88,7 @@ def main():
             state_str = "[" + ", ".join([f"{s:.3f}" for s in obs[:8]]) + "]"
             # Extract all K green detection bands
             num_bands = env.num_image_detection_bands
-            green_bands = obs[8:8+num_bands] if len(obs) > 8 else []
+            green_bands = obs[8:8+num_bands]
             green_str = "[" + ", ".join([f"{g:.3f}" for g in green_bands]) + "]"
 
             # Format action as readable string

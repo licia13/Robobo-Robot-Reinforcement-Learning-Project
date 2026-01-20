@@ -4,6 +4,8 @@ import numpy as np
 import cv2
 from robobo_interface import IRobobo, SimulationRobobo
 from typing import List, Optional
+from robobo_interface.datatypes import Position
+import random
 
 # Speeds
 MAX_SPEED_SIM = 10
@@ -56,12 +58,12 @@ class RoboboIREnv(gym.Env):
 
     metadata = {"render.modes": []}
 
-    def __init__(self, rob: IRobobo = None):
+    def __init__(self, rob: IRobobo = None, max_steps: int = 10):
         self.rob = rob
         self.instance = "simulation" if isinstance(rob, SimulationRobobo) else "hardware"
         self._collision_threshold = 0.5
         # Episode length control
-        self._max_steps = 10
+        self._max_steps = max_steps
         self._step_count = 0
 
         self.sensor_min_values = SENSOR_MIN_VALUES[self.instance]
@@ -70,10 +72,10 @@ class RoboboIREnv(gym.Env):
         # Continuous action space: [left_wheel_speed, right_wheel_speed]
         # Normalized to [-1, 1], will be scaled to actual speeds
         self.max_speed = MAX_SPEED_SIM if isinstance(self.rob, SimulationRobobo) else MAX_SPEED_HW
-        self.action_duration = 800  # milliseconds
+        self.action_duration = 20  # milliseconds
         
         # Image detection bands (K blocks divided horizontally)
-        self.num_image_detection_bands = 3
+        self.num_image_detection_bands = 5
         
         # Action space: continuous wheel speeds
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(2,), dtype=np.float32)
@@ -87,7 +89,45 @@ class RoboboIREnv(gym.Env):
 
     def reset(self, *, seed=None, options=None):
         if isinstance(self.rob, SimulationRobobo):
+            # Set random seed if provided
+            if seed is not None:
+                random.seed(seed)
+                np.random.seed(seed)
+            
+            # Stop and restart the simulation for a clean slate
+            if not self.rob.is_stopped():
+                self.rob.stop_simulation()
+            
             self.rob.play_simulation()
+          
+            # Set phone tilt to see food
+            self.rob.set_phone_tilt_blocking(90, 100)
+
+            # Reset wheel encoders
+            self.rob.reset_wheels()
+
+            # Get the arena center position (current position before perturbation)
+            arena_position = self.rob.get_position()
+            arena_orientation = self.rob.get_orientation()
+            print(f"Arena center position: x={arena_position.x:.4f}, y={arena_position.y:.4f}, z={arena_position.z:.4f}")
+            print(f"Arena center orientation: yaw={arena_orientation.yaw:.4f}, pitch={arena_orientation.pitch:.4f}, roll={arena_orientation.roll:.4f}")
+            
+            # Perturb position with random noise
+            perturbation_x = np.random.uniform(-0.05, 0.05)
+            perturbation_y = np.random.uniform(-0.05, 0.05)
+            perturbation_z = 0.0  # Keep robot on ground
+            
+            random_x = arena_position.x + perturbation_x
+            random_y = arena_position.y + perturbation_y
+            random_z = arena_position.z + perturbation_z
+            
+            print(f"Randomized position: x={random_x:.4f}, y={random_y:.4f}, z={random_z:.4f}")
+            
+            self.rob.set_position(
+                Position(x=random_x, y=random_y, z=random_z),
+                arena_orientation
+            )
+    
         # reset step counter and food counter
         self._step_count = 0
         self.food_collected_this_episode = 0
@@ -237,55 +277,42 @@ class RoboboIREnv(gym.Env):
         """Reward for food collection task.
         - Large positive reward for collecting food
         - Penalty for collision
-        - Small reward for forward movement
         - Bonus for approaching green (food)
+        - Penalty for turning when nothing is being sensed
         """
         reward = 0.0
         
         # Huge reward for collecting food
         if food_collected > 0:
             reward += 10.0 * food_collected
+
+        # Bonus for detecting green (sum all K detection bands)
+        green_bonus = np.sum(state[8:])
+        reward += 0.5 * green_bonus
         
+        # Small penalty for proximity to obstacles (decreases with more green detected)
+        obstacle_penalty = np.mean(state[:8] ** 2)
+        green_presence = np.sum(state[8:])  # Sum of green detection bands
+        green_presence = min(green_presence, 1.0)
+        adjusted_obstacle_penalty = obstacle_penalty * (1.0 - green_presence)
+        reward -= 0.5 * adjusted_obstacle_penalty
         # Penalty for collision
         if collision:
             reward -= 5.0
         
-        # Small reward for moving forward
-        forward_speed = (action[0] + action[1]) / 2.0
-        reward += 0.2 * forward_speed
         
-        # Bonus for detecting green (sum all K detection bands)
-        green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
-        reward += 0.5 * green_bonus
-        
-        # Small penalty for proximity to obstacles
-        obstacle_penalty = np.mean(state[:8] ** 2)
-        reward -= 0.1 * obstacle_penalty
+        # Penalty for turning
+        reward += 2.0 * action[0] * action[1]
+
+        # Reward for going forward
+        reward += max(0, action[0] + action[1])
         
         return float(reward)
 
     def compute_reward_hardware(self, state: np.ndarray, action: np.ndarray, 
                                  collision: bool, food_collected: int = 0) -> float:
         """Hardware reward (food collection not available, focus on green detection)."""
-        reward = 0.0
-        
-        # Penalty for collision
-        if collision:
-            reward -= 3.0
-        
-        # Reward for forward movement
-        forward_speed = (action[0] + action[1]) / 2.0
-        reward += 0.2 * forward_speed
-        
-        # Reward for detecting green (sum all K detection bands)
-        green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
-        reward += 1.0 * green_bonus
-        
-        # Penalty for proximity to obstacles
-        obstacle_penalty = np.mean(state[:8] ** 2)
-        reward -= 0.2 * obstacle_penalty
-        
-        return float(reward)
+        pass
 
     @staticmethod
     def test_env(mode: str = "--simulation", actions: list = None) -> None:
