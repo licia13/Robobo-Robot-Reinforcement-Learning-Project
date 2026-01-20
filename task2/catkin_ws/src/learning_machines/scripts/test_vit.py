@@ -29,12 +29,17 @@ rob.set_phone_tilt_blocking(109, 100)
 
 # Rollout forward
 n_steps = 20
-images, state9s, state10s = [], [], []
+images = []
+green_bands = [[] for _ in range(env.num_image_detection_bands)]  # K green detection bands
+vit_scores = []
 
 for i in range(n_steps):
     obs, reward, _, _, _ = env.step(np.array([0.8, 1.0]))  # Forward
-    state9s.append(obs[8])
-    state10s.append(obs[9])
+    # Collect all K green detection bands
+    for j in range(env.num_image_detection_bands):
+        green_bands[j].append(obs[8 + j])
+    # Collect ViT food score
+    vit_scores.append(obs[8 + env.num_image_detection_bands])
     try:
         img = rob.read_image_front()
         images.append(img)
@@ -67,12 +72,16 @@ if images:
 else:
     print("No images captured; skipping image save.")
 
-# Plot states 9 and 10
-plt.figure(figsize=(10, 4))
-# plt.plot(state9s, label='State 9 (Green)', linewidth=2)
-plt.plot(state10s, label='State 10 (ViT Food)', linewidth=2)
+# Plot all K green bands and ViT score
+plt.figure(figsize=(12, 5))
+# Plot each green detection band
+for j in range(env.num_image_detection_bands):
+    plt.plot(green_bands[j], label=f'Green Band {j+1}', linewidth=2, marker='o', markersize=3)
+# Plot ViT food score
+plt.plot(vit_scores, label='ViT Food Score', linewidth=2, marker='s', markersize=3)
 plt.xlabel('Step')
 plt.ylabel('Value')
+plt.title(f'Detection Values ({env.num_image_detection_bands} Green Bands + ViT)')
 plt.legend()
 plt.grid()
 plt.tight_layout()

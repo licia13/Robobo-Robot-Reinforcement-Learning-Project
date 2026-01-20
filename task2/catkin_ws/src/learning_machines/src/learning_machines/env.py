@@ -77,11 +77,15 @@ class RoboboIREnv(gym.Env):
         self.max_speed = MAX_SPEED_SIM if isinstance(self.rob, SimulationRobobo) else MAX_SPEED_HW
         self.action_duration = 800  # milliseconds
         
+        # Image detection bands (K blocks divided horizontally)
+        self.num_image_detection_bands = 3
+        
         # Action space: continuous wheel speeds
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(2,), dtype=np.float32)
         
-        # Observation space: 8 IR sensors + 1 green detection + 1 ViT food score
-        self.observation_space = spaces.Box(low=0.0, high=1.0, shape=(10,), dtype=np.float32)
+        # Observation space: 8 IR sensors + K green detection bands + 1 ViT food score
+        obs_size = 8 + self.num_image_detection_bands + 1
+        self.observation_space = spaces.Box(low=0.0, high=1.0, shape=(obs_size,), dtype=np.float32)
         
         # Food collection tracking
         self.food_collected_this_episode = 0
@@ -153,11 +157,14 @@ class RoboboIREnv(gym.Env):
                 normalized.append(min(max(norm_val, 0.0), 1.0))
         return normalized
 
-    def _detect_green_in_image(self, image: np.ndarray) -> float:
-        """Detect green color in image and return normalized value [0,1].
-        Higher value means more green (food) detected."""
+    def _detect_green_in_image(self, image: np.ndarray) -> np.ndarray:
+        """Detect green color in image and return normalized values [0,1] for K horizontal blocks.
+        
+        Divides the image into K blocks horizontally and returns a detection value for each block.
+        Higher value means more green (food) detected in that block.
+        """
         if image is None or image.size == 0:
-            return 0.0
+            return np.zeros(self.num_image_detection_bands, dtype=np.float32)
         
         # Convert BGR to HSV
         hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
@@ -170,10 +177,26 @@ class RoboboIREnv(gym.Env):
         # Create mask for green pixels
         mask = cv2.inRange(hsv, lower_green, upper_green)
         
-        # Calculate percentage of green pixels
-        green_ratio = np.sum(mask > 0) / mask.size
+        # Get image dimensions
+        height, width = mask.shape
+        block_width = width // self.num_image_detection_bands
         
-        return float(np.clip(green_ratio * 5.0, 0.0, 1.0))  # Scale up and clip
+        # Calculate green ratio for each horizontal block
+        green_values = []
+        for i in range(self.num_image_detection_bands):
+            start_col = i * block_width
+            end_col = (i + 1) * block_width if i < self.num_image_detection_bands - 1 else width
+            
+            block_mask = mask[:, start_col:end_col]
+            block_size = block_mask.size
+            
+            if block_size > 0:
+                green_ratio = np.sum(block_mask > 0) / block_size
+                green_values.append(float(np.clip(green_ratio * 5.0, 0.0, 1.0)))
+            else:
+                green_values.append(0.0)
+        
+        return np.array(green_values, dtype=np.float32)
 
     def _detect_food_with_vit(self, image: np.ndarray) -> float:
         """Detect food in image using Vision Transformer (ViT) model.
@@ -217,20 +240,20 @@ class RoboboIREnv(gym.Env):
             return 0.0
 
     def extract_state(self) -> np.ndarray:
-        """Read IRs and camera, return 10-element state: 8 IRs + green detection + ViT food score."""
+        """Read IRs and camera, return state: 8 IRs + K green detection bands + ViT food score."""
         ir_values = self.rob.read_irs()
 
         state = self.normalize_irs(ir_values, self.sensor_min_values, self.sensor_max_values)
         
         try:
             image = self.rob.read_image_front()
-            green_value = self._detect_green_in_image(image)
+            green_values = self._detect_green_in_image(image)
             vit_food_score = self._detect_food_with_vit(image)
         except:
-            green_value = 0.0
+            green_values = np.zeros(self.num_image_detection_bands, dtype=np.float32)
             vit_food_score = 0.0
         
-        state.append(green_value)
+        state.extend(green_values)
         state.append(vit_food_score)
         return np.array(state, dtype=np.float32)
 
@@ -283,8 +306,12 @@ class RoboboIREnv(gym.Env):
         forward_speed = (action[0] + action[1]) / 2.0
         reward += 0.2 * forward_speed
         
-        # Bonus for detecting green
-        reward += 0.5 * (state[8] + state[9])
+        # Bonus for detecting green (sum all K detection bands)
+        green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
+        reward += 0.5 * green_bonus
+        
+        # Bonus for ViT food score
+        reward += 0.5 * state[8 + self.num_image_detection_bands]
         
         # Small penalty for proximity to obstacles
         obstacle_penalty = np.mean(state[:8] ** 2)
@@ -305,9 +332,12 @@ class RoboboIREnv(gym.Env):
         forward_speed = (action[0] + action[1]) / 2.0
         reward += 0.2 * forward_speed
         
-        # Reward for detecting green
-        green_value = state[8]
-        reward += 1.0 * green_value
+        # Reward for detecting green (sum all K detection bands)
+        green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
+        reward += 1.0 * green_bonus
+        
+        # Reward for ViT food score
+        reward += 0.5 * state[8 + self.num_image_detection_bands]
         
         # Penalty for proximity to obstacles
         obstacle_penalty = np.mean(state[:8] ** 2)

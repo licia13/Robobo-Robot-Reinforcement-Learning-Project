@@ -60,14 +60,15 @@ def main():
         "num_steps": int(max_steps),
         "init_model_path": INIT_MODEL_PATH,
         "instance": INSTANCE,
+        "num_image_detection_bands": int(env.num_image_detection_bands),
     }
     with open(os.path.join(results_dir, "properties.json"), "w") as f:
         json.dump(properties, f, indent=2)
 
     log_file_path = os.path.join(results_dir, f"training_log_{ts}.txt")
     log_file = open(log_file_path, 'w')
-    log_file.write(f"Training Log - Episode | Step | State | Green Detection | ViT Food Score | Action\n")
-    log_file.write("=" * 130 + "\n")
+    log_file.write(f"Training Log - Episode | Step | State | Green Detection Bands | ViT Food Score | Action\n")
+    log_file.write("=" * 150 + "\n")
 
     # Set phone tilt to see food
     rob.set_phone_tilt_blocking(109, 100)
@@ -85,8 +86,12 @@ def main():
             
             # Format state as readable string
             state_str = "[" + ", ".join([f"{s:.3f}" for s in obs[:8]]) + "]"
-            green_value = obs[8] if len(obs) > 8 else 0.0
-            vit_food_score = obs[9] if len(obs) > 9 else 0.0
+            # Extract all K green detection bands
+            num_bands = env.num_image_detection_bands
+            green_bands = obs[8:8+num_bands] if len(obs) > 8 else []
+            green_str = "[" + ", ".join([f"{g:.3f}" for g in green_bands]) + "]"
+            # ViT food score is at index 8+K
+            vit_food_score = obs[8+num_bands] if len(obs) > 8+num_bands else 0.0
             
             # Format action as readable string
             action_str = f"[L:{a[0]:.3f}, R:{a[1]:.3f}]"
@@ -94,14 +99,14 @@ def main():
             # Print to screen
             print(f"\n--- Episode {ep+1} | Step {t+1} ---")
             print(f"State (IRs): {state_str}")
-            print(f"Green Detection: {green_value:.4f}")
+            print(f"Green Detection Bands: {green_str}")
             print(f"ViT Food Score: {vit_food_score:.4f}")
             print(f"Action (wheel speeds): {action_str}")
             
             # Write to log file
             log_file.write(f"Episode {ep+1} | Step {t+1} | ")
             log_file.write(f"State: {state_str} | ")
-            log_file.write(f"Green: {green_value:.4f} | ViT: {vit_food_score:.4f} | ")
+            log_file.write(f"Green Bands: {green_str} | ViT: {vit_food_score:.4f} | ")
             log_file.write(f"Action: {action_str}\n")
             log_file.flush()
             
