@@ -31,24 +31,17 @@ rob.set_phone_tilt_blocking(109, 100)
 n_steps = 20
 images = []
 green_bands = [[] for _ in range(env.num_image_detection_bands)]  # K green detection bands
-vit_scores = []
 
 for i in range(n_steps):
     obs, reward, _, _, _ = env.step(np.array([0.8, 1.0]))  # Forward
     # Collect all K green detection bands
-    for j in range(env.num_image_detection_bands):
-        green_bands[j].append(obs[8 + j])
-    # Collect ViT food score
-    vit_scores.append(obs[8 + env.num_image_detection_bands])
-    try:
-        img = rob.read_image_front()
-        images.append(img)
-    except:
-        pass
+    green_bands.extend(obs[8:])
+    img = rob.read_image_front()
+    images.append(img)
 
 
 # Create results directory next to repo results folder
-results_dir = f"/root/results/test_vit_{env.instance}"
+results_dir = f"/root/results/test_green_{env.instance}"
 os.makedirs(results_dir, exist_ok=True)
 
 env.close()
@@ -72,19 +65,17 @@ if images:
 else:
     print("No images captured; skipping image save.")
 
-# Plot all K green bands and ViT score
+# Plot all K green bands
 plt.figure(figsize=(12, 5))
 # Plot each green detection band
 for j in range(env.num_image_detection_bands):
     plt.plot(green_bands[j], label=f'Green Band {j+1}', linewidth=2, marker='o', markersize=3)
-# Plot ViT food score
-plt.plot(vit_scores, label='ViT Food Score', linewidth=2, marker='s', markersize=3)
 plt.xlabel('Step')
 plt.ylabel('Value')
-plt.title(f'Detection Values ({env.num_image_detection_bands} Green Bands + ViT)')
+plt.title(f'Detection Values ({env.num_image_detection_bands} Green Bands)')
 plt.legend()
 plt.grid()
 plt.tight_layout()
-plot_path = os.path.join(results_dir, 'states_7_8.png')
+plot_path = os.path.join(results_dir, 'states.png')
 plt.savefig(plot_path)
 print(f"Saved plot to {plot_path}")

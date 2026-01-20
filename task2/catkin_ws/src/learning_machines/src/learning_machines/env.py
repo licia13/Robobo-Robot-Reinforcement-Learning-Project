@@ -3,12 +3,7 @@ from gymnasium import spaces
 import numpy as np
 import cv2
 from robobo_interface import IRobobo, SimulationRobobo
-from typing import List, Optional, Tuple
-try:
-    from transformers import pipeline
-    HAS_TRANSFORMERS = True
-except ImportError:
-    HAS_TRANSFORMERS = False
+from typing import List, Optional
 
 # Speeds
 MAX_SPEED_SIM = 10
@@ -83,15 +78,12 @@ class RoboboIREnv(gym.Env):
         # Action space: continuous wheel speeds
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(2,), dtype=np.float32)
         
-        # Observation space: 8 IR sensors + K green detection bands + 1 ViT food score
-        obs_size = 8 + self.num_image_detection_bands + 1
+        # Observation space: 8 IR sensors + K green detection bands
+        obs_size = 8 + self.num_image_detection_bands
         self.observation_space = spaces.Box(low=0.0, high=1.0, shape=(obs_size,), dtype=np.float32)
         
         # Food collection tracking
         self.food_collected_this_episode = 0
-        
-        # Vision transformer for food detection (lazy loaded)
-        self.food_detector = None
 
     def reset(self, *, seed=None, options=None):
         if isinstance(self.rob, SimulationRobobo):
@@ -198,49 +190,8 @@ class RoboboIREnv(gym.Env):
         
         return np.array(green_values, dtype=np.float32)
 
-    def _detect_food_with_vit(self, image: np.ndarray) -> float:
-        """Detect food in image using Vision Transformer (ViT) model.
-        
-        Uses a pre-trained ViT model to classify whether the image contains
-        edible/food items. Returns normalized probability [0,1].
-        
-        Note: This requires transformers library. Falls back to 0.0 if unavailable.
-        """
-        if not HAS_TRANSFORMERS or image is None or image.size == 0:
-            return 0.0
-        
-        try:
-            # Lazy load the food detector on first call
-            if self.food_detector is None:
-                # Using zero-shot classification with "food" vs "not food"
-                # This is lightweight and doesn't require fine-tuning
-                self.food_detector = pipeline(
-                    "zero-shot-image-classification",
-                    model="openai/clip-vit-base-patch32"
-                )
-            
-            # Prepare image for CLIP (convert BGR to RGB)
-            image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-            
-            # Candidate labels for classification
-            candidate_labels = ["green block", "red block", "obstacle", "wall"]
-            
-            # Run zero-shot classification
-            results = self.food_detector(image_rgb, candidate_labels)
-            
-            # Extract probability for food-related labels
-            food_score = 0.0
-            for result in results:
-                if result["label"] in ["green block", "red block"]:
-                    food_score = max(food_score, result["score"])
-            
-            return float(np.clip(food_score, 0.0, 1.0))
-        except Exception as e:
-            # Silently fail and return 0 if model loading or inference fails
-            return 0.0
-
     def extract_state(self) -> np.ndarray:
-        """Read IRs and camera, return state: 8 IRs + K green detection bands + ViT food score."""
+        """Read IRs and camera, return state: 8 IRs + K green detection bands"""
         ir_values = self.rob.read_irs()
 
         state = self.normalize_irs(ir_values, self.sensor_min_values, self.sensor_max_values)
@@ -248,13 +199,10 @@ class RoboboIREnv(gym.Env):
         try:
             image = self.rob.read_image_front()
             green_values = self._detect_green_in_image(image)
-            vit_food_score = self._detect_food_with_vit(image)
         except:
             green_values = np.zeros(self.num_image_detection_bands, dtype=np.float32)
-            vit_food_score = 0.0
         
         state.extend(green_values)
-        state.append(vit_food_score)
         return np.array(state, dtype=np.float32)
 
     def execute_action(self, action: np.ndarray) -> None:
@@ -310,9 +258,6 @@ class RoboboIREnv(gym.Env):
         green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
         reward += 0.5 * green_bonus
         
-        # Bonus for ViT food score
-        reward += 0.5 * state[8 + self.num_image_detection_bands]
-        
         # Small penalty for proximity to obstacles
         obstacle_penalty = np.mean(state[:8] ** 2)
         reward -= 0.1 * obstacle_penalty
@@ -335,9 +280,6 @@ class RoboboIREnv(gym.Env):
         # Reward for detecting green (sum all K detection bands)
         green_bonus = np.sum(state[8:8+self.num_image_detection_bands])
         reward += 1.0 * green_bonus
-        
-        # Reward for ViT food score
-        reward += 0.5 * state[8 + self.num_image_detection_bands]
         
         # Penalty for proximity to obstacles
         obstacle_penalty = np.mean(state[:8] ** 2)
