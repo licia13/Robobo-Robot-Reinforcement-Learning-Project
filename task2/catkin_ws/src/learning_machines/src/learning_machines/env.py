@@ -350,9 +350,9 @@ class RoboboIREnv(gym.Env):
             reward += 0.4 * forward_speed
         else:
             reward -= 1.0 * max(0.0, forward_speed)
-            reward += 0.2 * turn
+            reward += 0.2 * turn 
 
-        # Encourage forward when food is visible
+        # Encourage forward when food is visible and avoid spinning
         if green_strength > 0.02 and wall_proximity < 0.3:
             reward += 2.0 * max(0.0, forward_speed)
             reward -= 0.5 * turn
