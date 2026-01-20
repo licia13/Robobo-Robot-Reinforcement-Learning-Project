@@ -1,0 +1,1202 @@
+[
+  {
+    "episode": 0,
+    "steps": 10,
+    "reward": 0.8701896432412703,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": null
+  },
+  {
+    "episode": 1,
+    "steps": 10,
+    "reward": 1.4324836091292814,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": null
+  },
+  {
+    "episode": 2,
+    "steps": 10,
+    "reward": 0.9350874387783155,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": null
+  },
+  {
+    "episode": 3,
+    "steps": 10,
+    "reward": 0.375272629635662,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": null
+  },
+  {
+    "episode": 4,
+    "steps": 10,
+    "reward": 1.4106497795442288,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": null
+  },
+  {
+    "episode": 5,
+    "steps": 10,
+    "reward": 0.9856614779068651,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": null
+  },
+  {
+    "episode": 6,
+    "steps": 10,
+    "reward": -0.9116456620469762,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 0.175612068602017
+  },
+  {
+    "episode": 7,
+    "steps": 10,
+    "reward": 8.913859289842897,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 0.18128765001893044
+  },
+  {
+    "episode": 8,
+    "steps": 10,
+    "reward": 22.715369058904358,
+    "collisions": 3,
+    "food_collected": 1,
+    "mean_loss": 160.2771081238985
+  },
+  {
+    "episode": 9,
+    "steps": 10,
+    "reward": 2.9641409600292796,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 190.93350744843482
+  },
+  {
+    "episode": 10,
+    "steps": 10,
+    "reward": 106.21493797552755,
+    "collisions": 0,
+    "food_collected": 1,
+    "mean_loss": 237.08094329833983
+  },
+  {
+    "episode": 11,
+    "steps": 10,
+    "reward": 0.48840227317682544,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 379.3240751266479
+  },
+  {
+    "episode": 12,
+    "steps": 10,
+    "reward": -152.61425979595785,
+    "collisions": 5,
+    "food_collected": 0,
+    "mean_loss": 364.3743499755859
+  },
+  {
+    "episode": 13,
+    "steps": 10,
+    "reward": -310.09998336434364,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 489.4334320068359
+  },
+  {
+    "episode": 14,
+    "steps": 10,
+    "reward": -310.09999999999997,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 647.4342651367188
+  },
+  {
+    "episode": 15,
+    "steps": 10,
+    "reward": -310.09999999999997,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 731.04208984375
+  },
+  {
+    "episode": 16,
+    "steps": 10,
+    "reward": -310.09999999999997,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 586.3208862304688
+  },
+  {
+    "episode": 17,
+    "steps": 10,
+    "reward": -310.09999999999997,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 488.9685943603516
+  },
+  {
+    "episode": 18,
+    "steps": 10,
+    "reward": -310.09999999999997,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 481.5738037109375
+  },
+  {
+    "episode": 19,
+    "steps": 10,
+    "reward": -310.09999999999997,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 372.7815307617187
+  },
+  {
+    "episode": 20,
+    "steps": 10,
+    "reward": -310.09999962449075,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 304.1998878479004
+  },
+  {
+    "episode": 21,
+    "steps": 10,
+    "reward": -310.0999845206738,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 277.4667074203491
+  },
+  {
+    "episode": 22,
+    "steps": 10,
+    "reward": -310.0998066544533,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 157.8325984954834
+  },
+  {
+    "episode": 23,
+    "steps": 10,
+    "reward": -310.09939776659013,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 124.35277699232101
+  },
+  {
+    "episode": 24,
+    "steps": 10,
+    "reward": -310.09778937697416,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 183.84208730459213
+  },
+  {
+    "episode": 25,
+    "steps": 10,
+    "reward": -310.0891850829125,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 127.42546100616455
+  },
+  {
+    "episode": 26,
+    "steps": 10,
+    "reward": -310.0647622525692,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 251.37472639083862
+  },
+  {
+    "episode": 27,
+    "steps": 10,
+    "reward": -309.8207374334335,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 216.43462147712708
+  },
+  {
+    "episode": 28,
+    "steps": 10,
+    "reward": -300.9401407830417,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 181.43354558944702
+  },
+  {
+    "episode": 29,
+    "steps": 10,
+    "reward": -298.98438480468053,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 139.34172706604005
+  },
+  {
+    "episode": 30,
+    "steps": 10,
+    "reward": -56.33859696508199,
+    "collisions": 2,
+    "food_collected": 0,
+    "mean_loss": 246.17961506843568
+  },
+  {
+    "episode": 31,
+    "steps": 10,
+    "reward": 3.38453645533961,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 180.41821975708007
+  },
+  {
+    "episode": 32,
+    "steps": 10,
+    "reward": 4.6846401154317014,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 226.6743055343628
+  },
+  {
+    "episode": 33,
+    "steps": 10,
+    "reward": 8.941968312243592,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 155.0325569152832
+  },
+  {
+    "episode": 34,
+    "steps": 10,
+    "reward": 106.04202696104467,
+    "collisions": 0,
+    "food_collected": 1,
+    "mean_loss": 185.5780981063843
+  },
+  {
+    "episode": 35,
+    "steps": 10,
+    "reward": -119.5148153308769,
+    "collisions": 4,
+    "food_collected": 0,
+    "mean_loss": 207.51206283569337
+  },
+  {
+    "episode": 36,
+    "steps": 10,
+    "reward": -292.3943071094334,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 278.7078453063965
+  },
+  {
+    "episode": 37,
+    "steps": 10,
+    "reward": -297.46765306732516,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 194.41964378356934
+  },
+  {
+    "episode": 38,
+    "steps": 10,
+    "reward": -295.95728300737596,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 229.4070194244385
+  },
+  {
+    "episode": 39,
+    "steps": 10,
+    "reward": -301.382148906603,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 265.87221031188966
+  },
+  {
+    "episode": 40,
+    "steps": 10,
+    "reward": -302.6280510723591,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 208.2557502746582
+  },
+  {
+    "episode": 41,
+    "steps": 10,
+    "reward": -303.0482159376145,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 193.63230018615724
+  },
+  {
+    "episode": 42,
+    "steps": 10,
+    "reward": -229.1643424645498,
+    "collisions": 8,
+    "food_collected": 0,
+    "mean_loss": 259.7024600982666
+  },
+  {
+    "episode": 43,
+    "steps": 10,
+    "reward": -1.8767195879522858,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 253.81450004577636
+  },
+  {
+    "episode": 44,
+    "steps": 10,
+    "reward": 1.9677646661474344,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 215.0668846130371
+  },
+  {
+    "episode": 45,
+    "steps": 10,
+    "reward": 2.006673650046822,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 222.78549041748047
+  },
+  {
+    "episode": 46,
+    "steps": 10,
+    "reward": 1.9390825819679312,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 200.51411209106445
+  },
+  {
+    "episode": 47,
+    "steps": 10,
+    "reward": -10.251223817529372,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 171.43960342407226
+  },
+  {
+    "episode": 48,
+    "steps": 10,
+    "reward": -13.964337906879727,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 258.5049652099609
+  },
+  {
+    "episode": 49,
+    "steps": 10,
+    "reward": -3.9497832770525356,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 297.72169189453126
+  },
+  {
+    "episode": 50,
+    "steps": 10,
+    "reward": -165.8684804814223,
+    "collisions": 9,
+    "food_collected": 1,
+    "mean_loss": 149.83368797302245
+  },
+  {
+    "episode": 51,
+    "steps": 10,
+    "reward": 16.137943984915633,
+    "collisions": 3,
+    "food_collected": 1,
+    "mean_loss": 188.48518142700195
+  },
+  {
+    "episode": 52,
+    "steps": 10,
+    "reward": 2.5451488730417253,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 227.9465805053711
+  },
+  {
+    "episode": 53,
+    "steps": 10,
+    "reward": 2.0453611815863715,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 361.31300354003906
+  },
+  {
+    "episode": 54,
+    "steps": 10,
+    "reward": -2.67707464254803,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 246.9926788330078
+  },
+  {
+    "episode": 55,
+    "steps": 10,
+    "reward": -17.23277007023038,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 250.29552688598633
+  },
+  {
+    "episode": 56,
+    "steps": 10,
+    "reward": -2.3592061529323605,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 409.4430763244629
+  },
+  {
+    "episode": 57,
+    "steps": 10,
+    "reward": -149.4675418161563,
+    "collisions": 5,
+    "food_collected": 0,
+    "mean_loss": 346.33961181640626
+  },
+  {
+    "episode": 58,
+    "steps": 10,
+    "reward": 2.009515156884967,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 300.55152740478513
+  },
+  {
+    "episode": 59,
+    "steps": 10,
+    "reward": 2.047097006749331,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 323.5317497253418
+  },
+  {
+    "episode": 60,
+    "steps": 10,
+    "reward": 2.027741335902113,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 273.5843978881836
+  },
+  {
+    "episode": 61,
+    "steps": 10,
+    "reward": -88.59083874285858,
+    "collisions": 3,
+    "food_collected": 0,
+    "mean_loss": 269.44906463623045
+  },
+  {
+    "episode": 62,
+    "steps": 10,
+    "reward": 0.7025310133159217,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 393.43516693115237
+  },
+  {
+    "episode": 63,
+    "steps": 10,
+    "reward": 1.9771857953525045,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 394.7771728515625
+  },
+  {
+    "episode": 64,
+    "steps": 10,
+    "reward": -0.03640649359677339,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 310.1765701293945
+  },
+  {
+    "episode": 65,
+    "steps": 10,
+    "reward": -150.26404168333033,
+    "collisions": 5,
+    "food_collected": 0,
+    "mean_loss": 228.23867797851562
+  },
+  {
+    "episode": 66,
+    "steps": 10,
+    "reward": 2.6264290049468846,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 302.4094886779785
+  },
+  {
+    "episode": 67,
+    "steps": 10,
+    "reward": 2.0465721859114216,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 282.83716278076173
+  },
+  {
+    "episode": 68,
+    "steps": 10,
+    "reward": 2.0369172651202327,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 270.4695358276367
+  },
+  {
+    "episode": 69,
+    "steps": 10,
+    "reward": -67.54433944811693,
+    "collisions": 2,
+    "food_collected": 0,
+    "mean_loss": 191.90301246643065
+  },
+  {
+    "episode": 70,
+    "steps": 10,
+    "reward": -14.329729496894293,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 362.1280822753906
+  },
+  {
+    "episode": 71,
+    "steps": 10,
+    "reward": -15.780056846695416,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 313.594987487793
+  },
+  {
+    "episode": 72,
+    "steps": 10,
+    "reward": -157.4844140557359,
+    "collisions": 5,
+    "food_collected": 0,
+    "mean_loss": 319.06993408203124
+  },
+  {
+    "episode": 73,
+    "steps": 10,
+    "reward": 0.17089548638359242,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 322.2517486572266
+  },
+  {
+    "episode": 74,
+    "steps": 10,
+    "reward": 2.0455414407512893,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 329.7413070678711
+  },
+  {
+    "episode": 75,
+    "steps": 10,
+    "reward": 2.0467384745868045,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 251.73565979003905
+  },
+  {
+    "episode": 76,
+    "steps": 10,
+    "reward": -86.36430635190806,
+    "collisions": 3,
+    "food_collected": 0,
+    "mean_loss": 349.02679443359375
+  },
+  {
+    "episode": 77,
+    "steps": 10,
+    "reward": -120.3373622570827,
+    "collisions": 4,
+    "food_collected": 0,
+    "mean_loss": 309.368212890625
+  },
+  {
+    "episode": 78,
+    "steps": 10,
+    "reward": 2.718513460403911,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 274.67119750976565
+  },
+  {
+    "episode": 79,
+    "steps": 10,
+    "reward": 2.4308616116055735,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 286.20728759765626
+  },
+  {
+    "episode": 80,
+    "steps": 10,
+    "reward": -1.415078218206881,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 380.1803581237793
+  },
+  {
+    "episode": 81,
+    "steps": 10,
+    "reward": -25.824597365462854,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 409.035661315918
+  },
+  {
+    "episode": 82,
+    "steps": 10,
+    "reward": 7.82835906037422,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 326.20583419799806
+  },
+  {
+    "episode": 83,
+    "steps": 10,
+    "reward": -47.617630975835425,
+    "collisions": 5,
+    "food_collected": 1,
+    "mean_loss": 479.1813606262207
+  },
+  {
+    "episode": 84,
+    "steps": 10,
+    "reward": 3.3934062726813408,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 437.76426696777344
+  },
+  {
+    "episode": 85,
+    "steps": 10,
+    "reward": 7.402215990234049,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 395.73313903808594
+  },
+  {
+    "episode": 86,
+    "steps": 10,
+    "reward": 100.81525492765964,
+    "collisions": 0,
+    "food_collected": 1,
+    "mean_loss": 363.9702568054199
+  },
+  {
+    "episode": 87,
+    "steps": 10,
+    "reward": -87.72247885281664,
+    "collisions": 3,
+    "food_collected": 0,
+    "mean_loss": 404.37684020996096
+  },
+  {
+    "episode": 88,
+    "steps": 10,
+    "reward": 1.9781899016500346,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 309.62716751098634
+  },
+  {
+    "episode": 89,
+    "steps": 10,
+    "reward": 2.046492915332717,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 429.76993255615236
+  },
+  {
+    "episode": 90,
+    "steps": 10,
+    "reward": 2.0472022816778392,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 402.72803802490233
+  },
+  {
+    "episode": 91,
+    "steps": 10,
+    "reward": -115.0445349290521,
+    "collisions": 4,
+    "food_collected": 0,
+    "mean_loss": 493.03517150878906
+  },
+  {
+    "episode": 92,
+    "steps": 10,
+    "reward": 1.9988410725482075,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 429.2839721679687
+  },
+  {
+    "episode": 93,
+    "steps": 10,
+    "reward": 2.0446921011300785,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 385.1224365234375
+  },
+  {
+    "episode": 94,
+    "steps": 10,
+    "reward": 1.963707951290736,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 365.43019409179686
+  },
+  {
+    "episode": 95,
+    "steps": 10,
+    "reward": -6.346797104471197,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 416.9169189453125
+  },
+  {
+    "episode": 96,
+    "steps": 10,
+    "reward": -267.180658849227,
+    "collisions": 9,
+    "food_collected": 0,
+    "mean_loss": 380.4400131225586
+  },
+  {
+    "episode": 97,
+    "steps": 10,
+    "reward": -148.21700979225727,
+    "collisions": 5,
+    "food_collected": 0,
+    "mean_loss": 375.9432769775391
+  },
+  {
+    "episode": 98,
+    "steps": 10,
+    "reward": -235.62044162669443,
+    "collisions": 8,
+    "food_collected": 0,
+    "mean_loss": 307.2533477783203
+  },
+  {
+    "episode": 99,
+    "steps": 10,
+    "reward": -299.0749680399895,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 394.59664154052734
+  },
+  {
+    "episode": 100,
+    "steps": 10,
+    "reward": -238.38849337223544,
+    "collisions": 8,
+    "food_collected": 0,
+    "mean_loss": 440.834375
+  },
+  {
+    "episode": 101,
+    "steps": 10,
+    "reward": -0.11689028230712717,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 382.0206802368164
+  },
+  {
+    "episode": 102,
+    "steps": 10,
+    "reward": -271.8250373657346,
+    "collisions": 9,
+    "food_collected": 0,
+    "mean_loss": 354.4911308288574
+  },
+  {
+    "episode": 103,
+    "steps": 10,
+    "reward": -305.69479570529757,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 384.2513710021973
+  },
+  {
+    "episode": 104,
+    "steps": 10,
+    "reward": -304.9166001594032,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 469.5662109375
+  },
+  {
+    "episode": 105,
+    "steps": 10,
+    "reward": -303.3149645721034,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 413.13484649658204
+  },
+  {
+    "episode": 106,
+    "steps": 10,
+    "reward": -304.0240274062309,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 380.72198486328125
+  },
+  {
+    "episode": 107,
+    "steps": 10,
+    "reward": -303.9632915159314,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 519.3764343261719
+  },
+  {
+    "episode": 108,
+    "steps": 10,
+    "reward": -303.720175250982,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 436.94302291870116
+  },
+  {
+    "episode": 109,
+    "steps": 10,
+    "reward": -303.6085490179436,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 436.0203338623047
+  },
+  {
+    "episode": 110,
+    "steps": 10,
+    "reward": -301.2040429692384,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 390.6412612915039
+  },
+  {
+    "episode": 111,
+    "steps": 10,
+    "reward": -296.56609357349276,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 422.50840148925784
+  },
+  {
+    "episode": 112,
+    "steps": 10,
+    "reward": -299.45338581042813,
+    "collisions": 10,
+    "food_collected": 0,
+    "mean_loss": 415.027587890625
+  },
+  {
+    "episode": 113,
+    "steps": 10,
+    "reward": -171.73723209693924,
+    "collisions": 6,
+    "food_collected": 0,
+    "mean_loss": 437.75638275146486
+  },
+  {
+    "episode": 114,
+    "steps": 10,
+    "reward": -204.62540104845598,
+    "collisions": 7,
+    "food_collected": 0,
+    "mean_loss": 360.6265075683594
+  },
+  {
+    "episode": 115,
+    "steps": 10,
+    "reward": -33.940508104336466,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 465.80127716064453
+  },
+  {
+    "episode": 116,
+    "steps": 10,
+    "reward": 2.025882980954865,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 376.06331939697264
+  },
+  {
+    "episode": 117,
+    "steps": 10,
+    "reward": -28.632130572620724,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 463.42752227783205
+  },
+  {
+    "episode": 118,
+    "steps": 10,
+    "reward": -11.628286437647887,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 220.78308868408203
+  },
+  {
+    "episode": 119,
+    "steps": 10,
+    "reward": 1.899317118330749,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 382.79828186035155
+  },
+  {
+    "episode": 120,
+    "steps": 10,
+    "reward": -58.106723301583386,
+    "collisions": 2,
+    "food_collected": 0,
+    "mean_loss": 391.0990188598633
+  },
+  {
+    "episode": 121,
+    "steps": 10,
+    "reward": -0.3416686125810815,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 449.1337432861328
+  },
+  {
+    "episode": 122,
+    "steps": 10,
+    "reward": 2.0366686285525057,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 404.9262298583984
+  },
+  {
+    "episode": 123,
+    "steps": 10,
+    "reward": 2.0424804302788173,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 438.27044677734375
+  },
+  {
+    "episode": 124,
+    "steps": 10,
+    "reward": -28.41463583216156,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 299.81791229248046
+  },
+  {
+    "episode": 125,
+    "steps": 10,
+    "reward": 1.7468093011843844,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 393.8759735107422
+  },
+  {
+    "episode": 126,
+    "steps": 10,
+    "reward": -1.5681623112496603,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 357.9466552734375
+  },
+  {
+    "episode": 127,
+    "steps": 10,
+    "reward": -10.72442914362277,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 455.6400848388672
+  },
+  {
+    "episode": 128,
+    "steps": 10,
+    "reward": 1.9878613628342847,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 420.8901000976563
+  },
+  {
+    "episode": 129,
+    "steps": 10,
+    "reward": 2.042723673366169,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 406.2739959716797
+  },
+  {
+    "episode": 130,
+    "steps": 10,
+    "reward": -34.356046780053,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 357.97765197753904
+  },
+  {
+    "episode": 131,
+    "steps": 10,
+    "reward": -10.408777231791682,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 288.366877746582
+  },
+  {
+    "episode": 132,
+    "steps": 10,
+    "reward": 1.917067679847479,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 314.7428726196289
+  },
+  {
+    "episode": 133,
+    "steps": 10,
+    "reward": -31.2038153382683,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 354.6765609741211
+  },
+  {
+    "episode": 134,
+    "steps": 10,
+    "reward": 1.4805134127222082,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 356.748095703125
+  },
+  {
+    "episode": 135,
+    "steps": 10,
+    "reward": 2.042567147991744,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 225.8890609741211
+  },
+  {
+    "episode": 136,
+    "steps": 10,
+    "reward": 2.046706504491133,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 496.57110290527345
+  },
+  {
+    "episode": 137,
+    "steps": 10,
+    "reward": -4.443044883111441,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 394.16732025146484
+  },
+  {
+    "episode": 138,
+    "steps": 10,
+    "reward": -7.210320010591723,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 290.6486671447754
+  },
+  {
+    "episode": 139,
+    "steps": 10,
+    "reward": -80.8419859216389,
+    "collisions": 3,
+    "food_collected": 0,
+    "mean_loss": 392.7964111328125
+  },
+  {
+    "episode": 140,
+    "steps": 10,
+    "reward": 1.7304188832461196,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 415.30247802734374
+  },
+  {
+    "episode": 141,
+    "steps": 10,
+    "reward": 2.046832448731668,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 326.26360473632815
+  },
+  {
+    "episode": 142,
+    "steps": 10,
+    "reward": 2.0468210567560283,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 366.5396759033203
+  },
+  {
+    "episode": 143,
+    "steps": 10,
+    "reward": -0.6234292421520069,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 243.37537078857423
+  },
+  {
+    "episode": 144,
+    "steps": 10,
+    "reward": -18.671276088998187,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 413.2832794189453
+  },
+  {
+    "episode": 145,
+    "steps": 10,
+    "reward": -0.22228600709042645,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 436.38112487792966
+  },
+  {
+    "episode": 146,
+    "steps": 10,
+    "reward": -28.73997077404943,
+    "collisions": 1,
+    "food_collected": 0,
+    "mean_loss": 339.70443572998045
+  },
+  {
+    "episode": 147,
+    "steps": 10,
+    "reward": 2.0101078229695872,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 325.9001640319824
+  },
+  {
+    "episode": 148,
+    "steps": 10,
+    "reward": 2.0469638279507403,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 324.2887130737305
+  },
+  {
+    "episode": 149,
+    "steps": 10,
+    "reward": 2.046809789516415,
+    "collisions": 0,
+    "food_collected": 0,
+    "mean_loss": 294.96885070800784
+  }
+]

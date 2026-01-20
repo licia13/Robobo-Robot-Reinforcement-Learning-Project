@@ -30,8 +30,9 @@ WORKDIR /root/catkin_ws
 COPY ./catkin_ws .
 
 # Set up the envoirement to actually run the code
-COPY ./scripts/entrypoint.bash ./entrypoint.bash
-COPY ./scripts/setup.bash ./setup.bash
+#COPY ./scripts/entrypoint.bash ./entrypoint.bash
+COPY ./scripts/entrypoint.bash /root/catkin_ws/entrypoint.bash
+COPY ./scripts/setup.bash /root/catkin_ws/setup.bash
 
 # Convert the line endings for the Windows users,
 # calling `dos2unix` on all files ending in `.py` or `.bash`

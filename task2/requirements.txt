@@ -2,13 +2,22 @@ pyzmq~=26.0
 cbor2~=5.6
 coppeliasim-zmqremoteapi-client~=2.0
 
-numpy~=1.24
-opencv-python~=4.8
-tensorflow~=2.13
+#numpy~=1.24
+numpy==1.24.4 #macos azra input
+#opencv-python~=4.8
+opencv-python==4.8.1.78
+#tensorflow~=2.13
+tensorflow-cpu-aws==2.13.1 #macos azra input
 
-matplotlib~=3.7
-gymnasium~=0.29
+#matplotlib~=3.7
+#gymnasium~=0.29
+matplotlib==3.7.5 #macos azra input
+gymnasium==0.29.1 #macos azra input
+transformers==4.35.2 #macos azra input
+Pillow==10.0.1 #macos azra input
+huggingface-hub==0.17.3 #macos azra input
+tokenizers==0.14.1 #macos azra input
 
-transformers~=4.35.0
-torch~=2.1.0
-Pillow~=10.0.0
+#transformers~=4.35.0
+#torch~=2.1.0
+#Pillow~=10.0.0

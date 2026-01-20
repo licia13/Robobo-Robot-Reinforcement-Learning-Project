@@ -101,9 +101,15 @@ class RoboboIREnv(gym.Env):
     def step(self, action):
         # Check food before action
         food_before = self.get_food_count()
-        
+
+        #current_state = self.extract_state()
+        #prev_green = float(current_state[8] + current_state[9])
+
         self.execute_action(action)
         next_state = self.extract_state()
+
+        #green_now = float(next_state[8] + next_state[9])
+        #delta_green = green_now - prev_green
         
         # Check if food was collected
         food_after = self.get_food_count()
@@ -123,6 +129,7 @@ class RoboboIREnv(gym.Env):
             else self.compute_reward_hardware
         )
         reward = reward_function(next_state, action, collision, food_collected)
+        #reward += 6.0 * delta_green
         
         # Do NOT terminate on collision; only truncate (time-limit) after max steps.
         self._step_count += 1
@@ -275,40 +282,41 @@ class RoboboIREnv(gym.Env):
         - Small reward for forward movement
         - Bonus for approaching green (food)
         """
+
         reward = 0.0
-        
-        # Huge reward for collecting food
+
+        # Food reward
         if food_collected > 0:
             reward += 100.0 * food_collected
-        
-        # Penalty for collision
+
+        # Collision penalty
         if collision:
             reward -= 25.0
-        
-        # Small reward for moving forward
-        forward_speed = (action[0] + action[1]) / 2.0
-        reward += 0.2 * forward_speed
 
-        # Time penalty (push speed)
-        reward -= 0.01    # encourages fast collection
+        # Time penalty
+        reward -= 0.01
 
-        # Wall proximity penalty (prevents wall hugging)
-        wall_proximity = float(np.max(state[:8]))   # IR sensors
+        # Wall proximity penalty
+        wall_proximity = float(np.max(state[:8]))  # IR sensors
         reward -= 5.0 * (wall_proximity ** 2)
 
-        # Bonus for detecting green
-        green_strength = float(state[8] + state[9])
-        reward += 2.0 * green_strength
+        # Action shaping
+        left, right = float(action[0]), float(action[1])
+        forward_speed = (left + right) / 2.0
+        turn = abs(left - right)
 
-        # Only reward forward motion when not near walls
-        forward_speed = (action[0] + action[1]) / 2.0
+        # Forward only when safe; punish pushing when near wall
         if wall_proximity < 0.3:
-            reward += 0.2 * forward_speed
-        
-        # Small penalty for proximity to obstacles
-        #obstacle_penalty = np.mean(state[:8] ** 2)
-        #reward -= 0.1 * obstacle_penalty
-        
+            reward += 0.4 * forward_speed
+        else:
+            reward -= 1.0 * max(0.0, forward_speed)  # punish pushing into wall
+            reward += 0.2 * turn                     # encourage escaping
+
+        # Green bonus, gated by safety
+        green_strength = float(state[8] + state[9])
+        safety_gate = max(0.0, 1.0 - wall_proximity)
+        reward += 2.0 * green_strength * safety_gate
+
         return float(reward)
 
     def compute_reward_hardware(self, state: np.ndarray, action: np.ndarray, 
@@ -316,22 +324,43 @@ class RoboboIREnv(gym.Env):
         """Hardware reward (food collection not available, focus on green detection)."""
         reward = 0.0
         
-        # Penalty for collision
+        # Food reward
+        if food_collected > 0:
+            reward += 100.0 * food_collected
+
+        # Collision penalty
         if collision:
-            reward -= 3.0
-        
-        # Reward for forward movement
-        forward_speed = (action[0] + action[1]) / 2.0
-        reward += 0.2 * forward_speed
-        
-        # Reward for detecting green
-        green_value = state[8]
-        reward += 1.0 * green_value
-        
-        # Penalty for proximity to obstacles
-        obstacle_penalty = np.mean(state[:8] ** 2)
-        reward -= 0.2 * obstacle_penalty
-        
+            reward -= 25.0
+
+        # Time penalty
+        reward -= 0.01
+
+        # Wall penalty
+        wall_proximity = float(np.max(state[:8]))
+        reward -= 5.0 * (wall_proximity ** 2)
+
+        left, right = float(action[0]), float(action[1])
+        forward_speed = (left + right) / 2.0
+        turn = abs(left - right)
+
+        green_strength = float(state[8] + state[9])
+
+        # Forward motion
+        if wall_proximity < 0.3:
+            reward += 0.4 * forward_speed
+        else:
+            reward -= 1.0 * max(0.0, forward_speed)
+            reward += 0.2 * turn
+
+        # Encourage forward when food is visible
+        if green_strength > 0.02 and wall_proximity < 0.3:
+            reward += 2.0 * max(0.0, forward_speed)
+            reward -= 0.5 * turn
+
+        # Penalize spinning when food is visible
+        if green_strength > 0.02:
+            reward -= 0.15 * turn
+
         return float(reward)
 
     @staticmethod
