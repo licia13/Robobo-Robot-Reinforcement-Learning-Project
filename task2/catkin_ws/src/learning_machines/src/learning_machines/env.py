@@ -287,7 +287,9 @@ class RoboboIREnv(gym.Env):
             reward += 10.0 * food_collected
 
         # Bonus for detecting green (sum all K detection bands)
-        green_bonus = np.sum(state[8:])
+        if self.num_image_detection_bands != 5:
+            raise ValueError("Reward function assumes 5 green detection bands")
+        green_bonus = state[8] + 4 * state[9] + 10 * state[10] + 4 * state[11] + state[12]
         reward += 0.5 * green_bonus
         
         # Small penalty for proximity to obstacles (decreases with more green detected)
