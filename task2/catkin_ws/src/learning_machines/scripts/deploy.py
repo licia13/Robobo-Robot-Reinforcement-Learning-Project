@@ -15,12 +15,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from robobo_interface import HardwareRobobo, SimulationRobobo
-from learning_machines import RoboboIREnv, SACAgent, DQNAgent
+from learning_machines import RoboboIREnv, SACAgent
 
 # Global configuration
 AGENT = "sac"
-timestamp = "15-01-2026_20-35-35"
-MODEL_PATH = f"/root/results/{AGENT}_simulation_{timestamp}/{AGENT}_model_final.h5"
+timestamp = "20-01-2026_16-34-15"
+MODEL_PATH = f"/root/results/{AGENT}_simulation_{timestamp}/{AGENT}_model_ep41.h5"
 NUM_STEPS = 400
 RESULTS_DIR = f"/root/results/{AGENT}_hardware"
 
@@ -29,21 +29,12 @@ def get_action_probabilities(agent, state, agent_type):
     """Get action probabilities from agent's policy."""
     state_reshaped = state.reshape(1, -1).astype(np.float32)
     
-    if agent_type == 'dqn':
-        q_vals = agent.q_network.predict(state_reshaped, verbose=0)[0]
-        # Convert Q-values to probabilities using softmax
-        exp_q = np.exp(q_vals - np.max(q_vals))
-        probs = exp_q / np.sum(exp_q)
-        return probs, q_vals
-    elif agent_type == 'sac':
-        # Get logits from actor network
-        logits = agent.actor.predict(state_reshaped, verbose=0)[0]
-        # Convert logits to probabilities using softmax
-        exp_logits = np.exp(logits - np.max(logits))
-        probs = exp_logits / np.sum(exp_logits)
-        return probs, logits
-    else:
-        raise ValueError("Invalid agent type")
+    # Get logits from actor network
+    logits = agent.actor.predict(state_reshaped, verbose=0)[0]
+    # Convert logits to probabilities using softmax
+    exp_logits = np.exp(logits - np.max(logits))
+    probs = exp_logits / np.sum(exp_logits)
+    return probs, logits
 
 
 def build_env(mode: str) -> Tuple[RoboboIREnv, str]:
@@ -58,12 +49,7 @@ def build_env(mode: str) -> Tuple[RoboboIREnv, str]:
 
 
 def load_agent(state_dim: int, action_dim: int):
-    if AGENT == "dqn":
-        agent = DQNAgent(state_dim=state_dim, action_dim=action_dim)
-    elif AGENT == "sac":
-        agent = SACAgent(state_dim=state_dim, action_dim=action_dim, epsilon_start=0.0, epsilon_end=0.0)
-    else:
-        raise ValueError("Invalid agent type")
+    agent = SACAgent(state_dim=state_dim, action_dim=action_dim, epsilon_start=0.0, epsilon_end=0.0)
 
     agent.load_model(MODEL_PATH)
     if hasattr(agent, "epsilon"):
