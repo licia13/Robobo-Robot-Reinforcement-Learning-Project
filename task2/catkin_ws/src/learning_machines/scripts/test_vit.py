@@ -32,6 +32,7 @@ n_steps = 20
 images = []
 green_bands = [[] for _ in range(env.num_image_detection_bands)]  # K green detection bands
 vit_scores = []
+vit_predictions = []
 
 for i in range(n_steps):
     obs, reward, _, _, _ = env.step(np.array([0.8, 1.0]))  # Forward
@@ -40,6 +41,8 @@ for i in range(n_steps):
         green_bands[j].append(obs[8 + j])
     # Collect ViT food score
     vit_scores.append(obs[8 + env.num_image_detection_bands])
+    # Collect ViT predicted class
+    vit_predictions.append(env.last_vit_prediction)
     try:
         img = rob.read_image_front()
         images.append(img)
@@ -85,6 +88,11 @@ plt.title(f'Detection Values ({env.num_image_detection_bands} Green Bands + ViT)
 plt.legend()
 plt.grid()
 plt.tight_layout()
-plot_path = os.path.join(results_dir, 'states_7_8.png')
+plot_path = os.path.join(results_dir, 'states.png')
 plt.savefig(plot_path)
 print(f"Saved plot to {plot_path}")
+
+# Print ViT predictions
+print("\nViT Predicted Classes:")
+for i, pred in enumerate(vit_predictions):
+    print(f"  Step {i+1}: {pred}")
