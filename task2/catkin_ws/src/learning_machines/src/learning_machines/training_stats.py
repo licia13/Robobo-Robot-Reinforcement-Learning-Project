@@ -19,12 +19,23 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     loss_maxs = [s.get('max_loss', 0) for s in stats if s.get('max_loss') is not None]
     loss_episodes = [s['episode'] for s in stats if s.get('mean_loss') is not None]
     
+    # SAC-specific losses
+    actor_losses = [s.get('actor_loss_mean', 0) for s in stats if s.get('actor_loss_mean') is not None]
+    critic_losses = [s.get('critic_loss_mean', 0) for s in stats if s.get('critic_loss_mean') is not None]
+    actor_loss_episodes = [s['episode'] for s in stats if s.get('actor_loss_mean') is not None]
+    
     # Q-values with min/max
     q_values = [s.get('mean_q_value', 0) for s in stats if s.get('mean_q_value') is not None]
     q_stds = [s.get('std_q_value', 0) for s in stats if s.get('mean_q_value') is not None]
     q_mins = [s.get('min_q_value', 0) for s in stats if s.get('min_q_value') is not None]
     q_maxs = [s.get('max_q_value', 0) for s in stats if s.get('max_q_value') is not None]
     q_episodes = [s['episode'] for s in stats if s.get('mean_q_value') is not None]
+    
+    # Q1 vs Q2 (SAC-specific)
+    q1_values = [s.get('q1_mean', 0) for s in stats if s.get('q1_mean') is not None]
+    q2_values = [s.get('q2_mean', 0) for s in stats if s.get('q2_mean') is not None]
+    q1_q2_diff = [s.get('q1_q2_diff', 0) for s in stats if s.get('q1_q2_diff') is not None]
+    q1_q2_episodes = [s['episode'] for s in stats if s.get('q1_mean') is not None]
     
     # Entropy with min/max
     entropies = [s.get('mean_policy_entropy', 0) for s in stats if s.get('mean_policy_entropy') is not None]
@@ -83,6 +94,10 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     # Success metrics
     success_rate = [1 if s.get('success', False) else 0 for s in stats]
     collision_rate = [s.get('collision_rate', 0) for s in stats]
+    
+    # SAC-specific metrics
+    alphas = [s.get('alpha', 0.1) for s in stats]
+    replay_buffer_util = [s.get('replay_buffer_utilization', 0) for s in stats]
     
     plots_created = []
     
@@ -409,13 +424,79 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
         plt.close()
         plots_created.append(loss_path)
     
+    # 17. Actor vs Critic Loss (SAC-specific)
+    if actor_losses and critic_losses:
+        fig, ax = plt.subplots(figsize=(10, 6))
+        ax.plot(actor_loss_episodes, actor_losses, color='blue', label='Actor Loss', linewidth=2)
+        ax.plot(actor_loss_episodes, critic_losses, color='red', label='Critic Loss', linewidth=2)
+        ax.set_xlabel('Episode', fontsize=12)
+        ax.set_ylabel('Loss', fontsize=12)
+        ax.set_title('Actor vs Critic Loss - SAC', fontsize=14, fontweight='bold')
+        ax.set_yscale('log')
+        ax.legend(fontsize=9)
+        ax.grid(True, alpha=0.3)
+        plt.tight_layout()
+        actor_critic_path = os.path.join(results_dir, f"plot_actor_critic_loss_{timestamp}.png")
+        plt.savefig(actor_critic_path, dpi=150, bbox_inches='tight')
+        plt.close()
+        plots_created.append(actor_critic_path)
+    
+    # 18. Q1 vs Q2 Comparison (SAC-specific)
+    if q1_values and q2_values:
+        fig, ax = plt.subplots(figsize=(10, 6))
+        ax.plot(q1_q2_episodes, q1_values, color='cyan', label='Q1 Mean', linewidth=2)
+        ax.plot(q1_q2_episodes, q2_values, color='magenta', label='Q2 Mean', linewidth=2)
+        if q1_q2_diff:
+            ax.plot(q1_q2_episodes, q1_q2_diff, color='orange', label='|Q1 - Q2| Difference', linewidth=2, linestyle='--')
+        ax.set_xlabel('Episode', fontsize=12)
+        ax.set_ylabel('Q-Value', fontsize=12)
+        ax.set_title('Q1 vs Q2 Comparison (Dual Q-Networks) - SAC', fontsize=14, fontweight='bold')
+        ax.legend(fontsize=9)
+        ax.grid(True, alpha=0.3)
+        plt.tight_layout()
+        q1_q2_path = os.path.join(results_dir, f"plot_q1_q2_{timestamp}.png")
+        plt.savefig(q1_q2_path, dpi=150, bbox_inches='tight')
+        plt.close()
+        plots_created.append(q1_q2_path)
+    
+    # 19. Temperature (Alpha) - SAC-specific
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.plot(episodes, alphas, color='purple', linewidth=2, marker='o', markersize=4)
+    ax.axhline(y=np.mean(alphas), color='blue', linestyle='--', alpha=0.5, label=f'Mean: {np.mean(alphas):.4f}')
+    ax.set_xlabel('Episode', fontsize=12)
+    ax.set_ylabel('Alpha (Temperature)', fontsize=12)
+    ax.set_title('Temperature (Alpha) Over Time - SAC', fontsize=14, fontweight='bold')
+    ax.legend(fontsize=9)
+    ax.grid(True, alpha=0.3)
+    plt.tight_layout()
+    alpha_path = os.path.join(results_dir, f"plot_alpha_{timestamp}.png")
+    plt.savefig(alpha_path, dpi=150, bbox_inches='tight')
+    plt.close()
+    plots_created.append(alpha_path)
+    
+    # 20. Replay Buffer Utilization - SAC-specific
+    if replay_buffer_util:
+        fig, ax = plt.subplots(figsize=(10, 6))
+        ax.plot(episodes, replay_buffer_util, color='green', linewidth=2)
+        ax.axhline(y=100, color='red', linestyle='--', alpha=0.5, label='100% Full')
+        ax.set_xlabel('Episode', fontsize=12)
+        ax.set_ylabel('Buffer Utilization (%)', fontsize=12)
+        ax.set_title('Replay Buffer Utilization - SAC', fontsize=14, fontweight='bold')
+        ax.set_ylim([0, 105])
+        ax.legend(fontsize=9)
+        ax.grid(True, alpha=0.3)
+        plt.tight_layout()
+        buffer_path = os.path.join(results_dir, f"plot_replay_buffer_{timestamp}.png")
+        plt.savefig(buffer_path, dpi=150, bbox_inches='tight')
+        plt.close()
+        plots_created.append(buffer_path)
+    
     print(f"\nCreated {len(plots_created)} individual plots with min/max visualization:")
     for p in plots_created:
         print(f"  - {os.path.basename(p)}")
     
     # Print summary with min/max
-
-    print("TRAINING SUMMARY STATISTICS")
+    print("\nTRAINING SUMMARY STATISTICS")
     print("="*60)
     print(f"Total Episodes: {len(stats)}")
     print(f"Reward: Mean={np.mean(rewards):.4f}, Min={np.min(rewards):.4f}, Max={np.max(rewards):.4f}")
@@ -428,3 +509,10 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
         print(f"Entropy: Mean={np.mean(entropies):.4f}, Min={np.min(entropy_mins):.4f}, Max={np.max(entropy_maxs):.4f}")
     print(f"IR Activation: Mean={np.mean(mean_ir):.4f}, Min={np.min(min_ir):.4f}, Max={np.max(max_ir):.4f}")
     print(f"Green Detection: Mean={np.mean(mean_green):.4f}, Min={np.min(min_green):.4f}, Max={np.max(max_green):.4f}")
+    if actor_losses:
+        print(f"Actor Loss: Mean={np.mean(actor_losses):.4f}")
+    if critic_losses:
+        print(f"Critic Loss: Mean={np.mean(critic_losses):.4f}")
+    if q1_values and q2_values:
+        print(f"Q1-Q2 Difference: Mean={np.mean(q1_q2_diff):.4f}")
+    print(f"Alpha (Temperature): Mean={np.mean(alphas):.4f}")

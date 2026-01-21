@@ -49,7 +49,15 @@ def compute_q_value_stats(agent, state):
         q_min = float(tf.reduce_min([q1, q2]).numpy())
         q_max = float(tf.reduce_max([q1, q2]).numpy())
         q_mean = float((q1 + q2).numpy()[0][0] / 2.0)
-        return {"mean": q_mean, "min": q_min, "max": q_max}
+        q1_val = float(q1.numpy()[0][0])
+        q2_val = float(q2.numpy()[0][0])
+        return {
+            "mean": q_mean, 
+            "min": q_min, 
+            "max": q_max,
+            "q1": q1_val,
+            "q2": q2_val
+        }
     except:
         return None
 
@@ -75,47 +83,22 @@ def compute_action_statistics(actions_array):
     left_actions = actions[:, 0]
     right_actions = actions[:, 1]
     
-    # Basic statistics per wheel
     stats = {
-        # Left wheel statistics
         "left_mean": float(np.mean(left_actions)),
         "left_std": float(np.std(left_actions)),
         "left_min": float(np.min(left_actions)),
         "left_max": float(np.max(left_actions)),
-        "left_median": float(np.median(left_actions)),
-        "left_q25": float(np.percentile(left_actions, 25)),
-        "left_q75": float(np.percentile(left_actions, 75)),
-        
-        # Right wheel statistics
         "right_mean": float(np.mean(right_actions)),
         "right_std": float(np.std(right_actions)),
         "right_min": float(np.min(right_actions)),
         "right_max": float(np.max(right_actions)),
-        "right_median": float(np.median(right_actions)),
-        "right_q25": float(np.percentile(right_actions, 25)),
-        "right_q75": float(np.percentile(right_actions, 75)),
-        
-        # Joint statistics
         "action_correlation": float(np.corrcoef(left_actions, right_actions)[0, 1]),
-        "action_covariance": float(np.cov(left_actions, right_actions)[0, 1]),
-        
-        # Magnitude statistics
         "mean_magnitude": float(np.mean([np.linalg.norm(a) for a in actions])),
-        "std_magnitude": float(np.std([np.linalg.norm(a) for a in actions])),
         "max_magnitude": float(np.max([np.linalg.norm(a) for a in actions])),
-        
-        # Direction statistics
         "forward_ratio": float(np.mean([(l + r) > 0 for l, r in zip(left_actions, right_actions)])),
-        "backward_ratio": float(np.mean([(l + r) < 0 for l, r in zip(left_actions, right_actions)])),
         "turn_left_ratio": float(np.mean([(l - r) > 0 for l, r in zip(left_actions, right_actions)])),
         "turn_right_ratio": float(np.mean([(r - l) > 0 for l, r in zip(left_actions, right_actions)])),
-        "straight_ratio": float(np.mean([abs(l - r) < 0.1 for l, r in zip(left_actions, right_actions)])),
-        
-        # Action range utilization
-        "left_range_utilization": float((np.max(left_actions) - np.min(left_actions)) / 2.0),
-        "right_range_utilization": float((np.max(right_actions) - np.min(right_actions)) / 2.0),
     }
-    
     return stats
 
 def compute_distribution_statistics(distribution_params_list):
@@ -123,43 +106,20 @@ def compute_distribution_statistics(distribution_params_list):
     if len(distribution_params_list) == 0:
         return {}
     
-    # Extract arrays
     mean_left = np.array([d["mean_left"] for d in distribution_params_list])
     mean_right = np.array([d["mean_right"] for d in distribution_params_list])
-    log_std_left = np.array([d["log_std_left"] for d in distribution_params_list])
-    log_std_right = np.array([d["log_std_right"] for d in distribution_params_list])
     std_left = np.array([d["std_left"] for d in distribution_params_list])
     std_right = np.array([d["std_right"] for d in distribution_params_list])
     
     stats = {
-        # Mean statistics
         "mean_left_mean": float(np.mean(mean_left)),
-        "mean_left_std": float(np.std(mean_left)),
         "mean_right_mean": float(np.mean(mean_right)),
-        "mean_right_std": float(np.std(mean_right)),
-        
-        # Log std statistics (exploration measure)
-        "log_std_left_mean": float(np.mean(log_std_left)),
-        "log_std_left_std": float(np.std(log_std_left)),
-        "log_std_right_mean": float(np.mean(log_std_right)),
-        "log_std_right_std": float(np.std(log_std_right)),
-        
-        # Std statistics
         "std_left_mean": float(np.mean(std_left)),
-        "std_left_std": float(np.std(std_left)),
         "std_right_mean": float(np.mean(std_right)),
+        "std_left_std": float(np.std(std_left)),
         "std_right_std": float(np.std(std_right)),
-        
-        # Distribution correlation
-        "mean_correlation": float(np.corrcoef(mean_left, mean_right)[0, 1]),
-        "std_correlation": float(np.corrcoef(std_left, std_right)[0, 1]),
-        
-        # Exploration metrics (higher std = more exploration)
-        "mean_exploration_left": float(np.mean(std_left)),
-        "mean_exploration_right": float(np.mean(std_right)),
         "total_exploration": float(np.mean(std_left) + np.mean(std_right)),
     }
-    
     return stats
 
 def main():
@@ -224,6 +184,8 @@ def main():
         obs, _ = env.reset()
         total_reward = 0.0
         episode_losses = []
+        episode_actor_losses = []
+        episode_critic_losses = []
         episode_collisions = 0
         episode_food_collected = 0
         
@@ -237,8 +199,12 @@ def main():
         episode_green_values = []
         episode_rewards_per_step = []
         episode_q_values = []
+        episode_q1_values = []
+        episode_q2_values = []
         episode_entropies = []
-        
+        episode_alphas = []
+        episode_replay_buffer_sizes = []
+
         for t in range(max_steps):
             # Get distribution parameters BEFORE sampling action
             dist_params = get_action_distribution_params(agent, obs)
@@ -248,6 +214,8 @@ def main():
             q_val = compute_q_value_stats(agent, obs)
             if q_val:
                 episode_q_values.append(q_val)
+                episode_q1_values.append(q_val.get("q1", 0))
+                episode_q2_values.append(q_val.get("q2", 0))
             entropy = compute_policy_entropy(agent, obs)
             if entropy is not None:
                 episode_entropies.append(entropy)
@@ -304,9 +272,24 @@ def main():
                 episode_collisions += 1
             
             agent.replay_buffer.add(obs, a, reward, next_obs, done or truncated)
-            loss = agent.train_step()
+            loss_dict = agent.train_step()
             
-            # Track loss
+            # Track losses (SAC-specific)
+            if loss_dict:
+                if isinstance(loss_dict, dict):
+                    episode_critic_losses.append(loss_dict.get("critic_loss", 0))
+                    episode_actor_losses.append(loss_dict.get("actor_loss", 0))
+                    episode_alphas.append(loss_dict.get("alpha", agent.alpha))
+                    episode_replay_buffer_sizes.append(loss_dict.get("replay_buffer_size", 0))
+                    loss = loss_dict.get("critic_loss", 0)  # For backward compatibility
+                else:
+                    # Handle old format (just float)
+                    episode_critic_losses.append(loss_dict)
+                    loss = loss_dict
+            else:
+                loss = None
+            
+            # Track loss for backward compatibility
             if loss is not None:
                 episode_losses.append(loss)
             
@@ -337,11 +320,22 @@ def main():
             "min_loss": float(np.min(episode_losses)) if episode_losses else None,
             "max_loss": float(np.max(episode_losses)) if episode_losses else None,
             
+            # SAC-specific losses
+            "actor_loss_mean": float(np.mean(episode_actor_losses)) if episode_actor_losses else None,
+            "actor_loss_min": float(np.min(episode_actor_losses)) if episode_actor_losses else None,
+            "actor_loss_max": float(np.max(episode_actor_losses)) if episode_actor_losses else None,
+            "critic_loss_mean": float(np.mean(episode_critic_losses)) if episode_critic_losses else None,
+            "critic_loss_min": float(np.min(episode_critic_losses)) if episode_critic_losses else None,
+            "critic_loss_max": float(np.max(episode_critic_losses)) if episode_critic_losses else None,
+            
             # Q-value statistics
             "mean_q_value": float(np.mean([q["mean"] for q in episode_q_values])) if episode_q_values else None,
             "std_q_value": float(np.std([q["mean"] for q in episode_q_values])) if episode_q_values else None,
             "min_q_value": float(np.min([q["min"] for q in episode_q_values])) if episode_q_values else None,
             "max_q_value": float(np.max([q["max"] for q in episode_q_values])) if episode_q_values else None,
+            "q1_mean": float(np.mean(episode_q1_values)) if episode_q1_values else None,
+            "q2_mean": float(np.mean(episode_q2_values)) if episode_q2_values else None,
+            "q1_q2_diff": float(np.mean([abs(q1 - q2) for q1, q2 in zip(episode_q1_values, episode_q2_values)])) if episode_q1_values and episode_q2_values else None,
             
             # Policy entropy
             "mean_policy_entropy": float(np.mean(episode_entropies)) if episode_entropies else None,
@@ -378,6 +372,10 @@ def main():
             "collision_free": bool(episode_collisions == 0),
             "food_collection_rate": float(episode_food_collected / (t + 1)) if (t + 1) > 0 else 0.0,
             "collision_rate": float(episode_collisions / (t + 1)) if (t + 1) > 0 else 0.0,
+            
+            # SAC-specific metrics
+            "alpha": float(np.mean(episode_alphas)) if episode_alphas else agent.alpha,
+            "replay_buffer_utilization": float(np.mean(episode_replay_buffer_sizes) / agent.replay_buffer.buffer.maxlen * 100) if episode_replay_buffer_sizes else 0.0,
             
             # Action space statistics - sampled actions
             **action_stats,
