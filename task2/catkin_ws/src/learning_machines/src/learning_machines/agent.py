@@ -1,249 +1,260 @@
-import matplotlib.pyplot as plt
 import numpy as np
-import os
+import random
+from typing import Optional, Tuple
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from collections import deque
 
-def plot_training_statistics(stats, results_dir, timestamp, agent_type):
-    """Create individual plots for each metric with min/max bands."""
+class ReplayBuffer:
+    """Experience Replay Buffer for DQN Agent."""
+    def __init__(self, capacity: int = 10000):
+        self.buffer = deque(maxlen=capacity)
     
-    episodes = [s['episode'] for s in stats]
+    def add(self, state: np.ndarray, action: int, reward: float,
+            next_state: np.ndarray, done: bool) -> None:
+        self.buffer.append((state, action, reward, next_state, done))
     
-    # Extract all metrics
-    rewards = [s['reward'] for s in stats]
-    steps = [s['steps'] for s in stats]
-    collisions = [s.get('collisions', 0) for s in stats]
-    food_collected = [s.get('food_collected', 0) for s in stats]
+    def sample(self, batch_size: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        batch = random.sample(self.buffer, min(batch_size, len(self.buffer)))
+        states = np.array([e[0] for e in batch])
+        actions = np.array([e[1] for e in batch])
+        rewards = np.array([e[2] for e in batch])
+        next_states = np.array([e[3] for e in batch])
+        dones = np.array([e[4] for e in batch])
+        
+        return states, actions, rewards, next_states, dones
     
-    # Losses with min/max
-    losses = [s.get('mean_loss', 0) for s in stats if s.get('mean_loss') is not None]
-    loss_mins = [s.get('min_loss', 0) for s in stats if s.get('min_loss') is not None]
-    loss_maxs = [s.get('max_loss', 0) for s in stats if s.get('max_loss') is not None]
-    loss_episodes = [s['episode'] for s in stats if s.get('mean_loss') is not None]
+    def __len__(self) -> int:
+        return len(self.buffer)
+
+
+def create_q_network(state_dim: int = 8, num_actions: int = 6) -> keras.Model:
+    """
+    Create Q-network neural network.
     
-    # SAC-specific losses
-    actor_losses = [s.get('actor_loss_mean', 0) for s in stats if s.get('actor_loss_mean') is not None]
-    critic_losses = [s.get('critic_loss_mean', 0) for s in stats if s.get('critic_loss_mean') is not None]
-    actor_loss_episodes = [s['episode'] for s in stats if s.get('actor_loss_mean') is not None]
+    Architecture:
+    - Input: State vector [8 sensor values]
+    - Hidden layers: 2 layers of 64 neurons each
+    - Output: Q-values for each action [6 values]
+    """
+    model = keras.Sequential([
+        layers.Input(shape=(state_dim,)),
+        layers.Dense(64, activation='relu', name='hidden1'),
+        layers.Dense(64, activation='relu', name='hidden2'),
+        layers.Dense(num_actions, activation='linear', name='q_values')
+    ])
     
-    # Q-values with min/max
-    q_values = [s.get('mean_q_value', 0) for s in stats if s.get('mean_q_value') is not None]
-    q_stds = [s.get('std_q_value', 0) for s in stats if s.get('mean_q_value') is not None]
-    q_mins = [s.get('min_q_value', 0) for s in stats if s.get('min_q_value') is not None]
-    q_maxs = [s.get('max_q_value', 0) for s in stats if s.get('max_q_value') is not None]
-    q_episodes = [s['episode'] for s in stats if s.get('mean_q_value') is not None]
+    model.compile(
+        optimizer=keras.optimizers.Adam(learning_rate=0.001),
+        loss='mse'
+    )
     
-    # Q1 vs Q2 (SAC-specific)
-    q1_values = [s.get('q1_mean', 0) for s in stats if s.get('q1_mean') is not None]
-    q2_values = [s.get('q2_mean', 0) for s in stats if s.get('q2_mean') is not None]
-    q1_q2_diff = [s.get('q1_q2_diff', 0) for s in stats if s.get('q1_q2_diff') is not None]
-    q1_q2_episodes = [s['episode'] for s in stats if s.get('q1_mean') is not None]
+    return model
+
+
+class SACAgent:
+    """Soft Actor-Critic (SAC) agent for continuous action spaces.
     
-    # Entropy with min/max
-    entropies = [s.get('mean_policy_entropy', 0) for s in stats if s.get('mean_policy_entropy') is not None]
-    entropy_stds = [s.get('std_policy_entropy', 0) for s in stats if s.get('std_policy_entropy') is not None]
-    entropy_mins = [s.get('min_policy_entropy', 0) for s in stats if s.get('min_policy_entropy') is not None]
-    entropy_maxs = [s.get('max_policy_entropy', 0) for s in stats if s.get('max_policy_entropy') is not None]
-    ent_episodes = [s['episode'] for s in stats if s.get('mean_policy_entropy') is not None]
+    This implementation uses:
+    - Gaussian policy with reparameterization trick
+    - Q-networks that output Q-values for continuous actions
+    - Continuous entropy calculation
     
-    # IR sensors with min/max
-    mean_ir = [s.get('mean_ir_activation', 0) for s in stats]
-    max_ir = [s.get('max_ir_activation', 0) for s in stats]
-    min_ir = [s.get('min_ir_activation', 0) for s in stats]
-    std_ir = [s.get('std_ir_activation', 0) for s in stats]
-    
-    # Green detection with min/max
-    mean_green = [s.get('mean_green_detection', 0) for s in stats]
-    max_green = [s.get('max_green_detection', 0) for s in stats]
-    min_green = [s.get('min_green_detection', 0) for s in stats]
-    std_green = [s.get('green_detection_std', 0) for s in stats]
-    
-    # Reward per step with min/max
-    mean_reward_step = [s.get('mean_reward_per_step', 0) for s in stats]
-    max_reward_step = [s.get('max_reward_per_step', 0) for s in stats]
-    min_reward_step = [s.get('min_reward_per_step', 0) for s in stats]
-    std_reward_step = [s.get('std_reward_per_step', 0) for s in stats]
-    
-    # Action statistics
-    left_mean = [s.get('left_mean', 0) for s in stats]
-    right_mean = [s.get('right_mean', 0) for s in stats]
-    left_std = [s.get('left_std', 0) for s in stats]
-    right_std = [s.get('right_std', 0) for s in stats]
-    left_min = [s.get('left_min', 0) for s in stats]
-    left_max = [s.get('left_max', 0) for s in stats]
-    right_min = [s.get('right_min', 0) for s in stats]
-    right_max = [s.get('right_max', 0) for s in stats]
-    action_correlation = [s.get('action_correlation', 0) for s in stats]
-    action_magnitude = [s.get('mean_magnitude', 0) for s in stats]
-    action_magnitude_max = [s.get('max_magnitude', 0) for s in stats]
-    
-    # Policy distribution
-    policy_mean_left = [s.get('mean_left_mean', 0) for s in stats]
-    policy_mean_right = [s.get('mean_right_mean', 0) for s in stats]
-    policy_std_left = [s.get('std_left_mean', 0) for s in stats]
-    policy_std_right = [s.get('std_right_mean', 0) for s in stats]
-    policy_std_left_min = [s.get('std_left_mean', 0) - s.get('std_left_std', 0) for s in stats]
-    policy_std_left_max = [s.get('std_left_mean', 0) + s.get('std_left_std', 0) for s in stats]
-    policy_std_right_min = [s.get('std_right_mean', 0) - s.get('std_right_std', 0) for s in stats]
-    policy_std_right_max = [s.get('std_right_mean', 0) + s.get('std_right_std', 0) for s in stats]
-    total_exploration = [s.get('total_exploration', 0) for s in stats]
-    
-    # Movement patterns
-    forward_ratio = [s.get('forward_ratio', 0) for s in stats]
-    turn_left_ratio = [s.get('turn_left_ratio', 0) for s in stats]
-    turn_right_ratio = [s.get('turn_right_ratio', 0) for s in stats]
-    
-    # Success metrics
-    success_rate = [1 if s.get('success', False) else 0 for s in stats]
-    collision_rate = [s.get('collision_rate', 0) for s in stats]
-    
-    # SAC-specific metrics
-    alphas = [s.get('alpha', 0.1) for s in stats]
-    replay_buffer_util = [s.get('replay_buffer_utilization', 0) for s in stats]
-    
-    plots_created = []
-    
-    # 1. Episode Rewards with min/max band
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(episodes, rewards, alpha=0.3, color='blue', label='Episode Reward')
-    window = min(20, len(rewards) // 4)
-    if window > 1:
-        moving_avg = np.convolve(rewards, np.ones(window)/window, mode='valid')
-        ax.plot(episodes[window-1:], moving_avg, color='red', linewidth=2, label=f'Moving Avg ({window})')
-    ax.axhline(y=np.min(rewards), color='green', linestyle='--', alpha=0.5, label=f'Min: {np.min(rewards):.2f}')
-    ax.axhline(y=np.max(rewards), color='orange', linestyle='--', alpha=0.5, label=f'Max: {np.max(rewards):.2f}')
-    ax.axhline(y=np.mean(rewards), color='purple', linestyle=':', alpha=0.5, label=f'Mean: {np.mean(rewards):.2f}')
-    ax.set_xlabel('Episode', fontsize=12)
-    ax.set_ylabel('Reward', fontsize=12)
-    ax.set_title('Episode Rewards Over Time', fontsize=14, fontweight='bold')
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.3)
-    plt.tight_layout()
-    reward_path = os.path.join(results_dir, f"plot_rewards_{timestamp}.png")
-    plt.savefig(reward_path, dpi=150, bbox_inches='tight')
-    plt.close()
-    plots_created.append(reward_path)
-    
-    # 2. Food Collected
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.bar(episodes, food_collected, alpha=0.7, color='green', edgecolor='black')
-    ax.axhline(y=np.max(food_collected), color='red', linestyle='--', linewidth=2, label=f'Max: {np.max(food_collected)}')
-    ax.axhline(y=np.mean(food_collected), color='orange', linestyle='--', linewidth=2, label=f'Mean: {np.mean(food_collected):.2f}')
-    ax.set_xlabel('Episode', fontsize=12)
-    ax.set_ylabel('Food Collected', fontsize=12)
-    ax.set_title('Food Collection Per Episode', fontsize=14, fontweight='bold')
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.3, axis='y')
-    plt.tight_layout()
-    food_path = os.path.join(results_dir, f"plot_food_{timestamp}.png")
-    plt.savefig(food_path, dpi=150, bbox_inches='tight')
-    plt.close()
-    plots_created.append(food_path)
-    
-    # 3. Q-Values with min/max bands
-    if q_values:
-        fig, ax = plt.subplots(figsize=(10, 6))
-        ax.plot(q_episodes, q_values, color='cyan', label='Mean Q-Value', linewidth=2)
-        ax.fill_between(q_episodes, q_mins, q_maxs, alpha=0.2, color='cyan', label='Min-Max Range')
-        if q_stds:
-            ax.fill_between(q_episodes, 
-                           [q - std for q, std in zip(q_values, q_stds)],
-                           [q + std for q, std in zip(q_values, q_stds)],
-                           alpha=0.3, color='blue', label='±1 std')
-        ax.plot(q_episodes, q_mins, color='blue', linestyle='--', alpha=0.7, linewidth=1.5, label=f'Min: {np.min(q_mins):.3f}')
-        ax.plot(q_episodes, q_maxs, color='red', linestyle='--', alpha=0.7, linewidth=1.5, label=f'Max: {np.max(q_maxs):.3f}')
-        ax.set_xlabel('Episode', fontsize=12)
-        ax.set_ylabel('Q-Value', fontsize=12)
-        ax.set_title('Q-Value Evolution (Min/Max/Mean)', fontsize=14, fontweight='bold')
-        ax.legend(fontsize=9)
-        ax.grid(True, alpha=0.3)
-        plt.tight_layout()
-        q_path = os.path.join(results_dir, f"plot_qvalues_{timestamp}.png")
-        plt.savefig(q_path, dpi=150, bbox_inches='tight')
-        plt.close()
-        plots_created.append(q_path)
-    
-    # 4. Policy Entropy with min/max
-    if entropies:
-        fig, ax = plt.subplots(figsize=(10, 6))
-        ax.plot(ent_episodes, entropies, color='purple', label='Mean Entropy', linewidth=2)
-        if entropy_mins and entropy_maxs:
-            ax.fill_between(ent_episodes, entropy_mins, entropy_maxs, alpha=0.2, color='purple', label='Min-Max Range')
-        if entropy_stds:
-            ax.fill_between(ent_episodes,
-                           [e - std for e, std in zip(entropies, entropy_stds)],
-                           [e + std for e, std in zip(entropies, entropy_stds)],
-                           alpha=0.3, color='magenta', label='±1 std')
-        if entropy_mins:
-            ax.plot(ent_episodes, entropy_mins, color='blue', linestyle='--', alpha=0.7, linewidth=1.5, label=f'Min: {np.min(entropy_mins):.3f}')
-        if entropy_maxs:
-            ax.plot(ent_episodes, entropy_maxs, color='red', linestyle='--', alpha=0.7, linewidth=1.5, label=f'Max: {np.max(entropy_maxs):.3f}')
-        ax.set_xlabel('Episode', fontsize=12)
-        ax.set_ylabel('Entropy', fontsize=12)
-        ax.set_title('Policy Entropy (Exploration) - Min/Max/Mean', fontsize=14, fontweight='bold')
-        ax.legend(fontsize=9)
-        ax.grid(True, alpha=0.3)
-        plt.tight_layout()
-        entropy_path = os.path.join(results_dir, f"plot_entropy_{timestamp}.png")
-        plt.savefig(entropy_path, dpi=150, bbox_inches='tight')
-        plt.close()
-        plots_created.append(entropy_path)
-    
-    # 5. IR Sensor Activation with min/max
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(episodes, mean_ir, color='red', label='Mean IR', linewidth=2)
-    ax.plot(episodes, max_ir, color='darkred', label='Max IR', linewidth=2, linestyle='--')
-    ax.plot(episodes, min_ir, color='lightcoral', label='Min IR', linewidth=2, linestyle='--')
-    ax.fill_between(episodes, min_ir, max_ir, alpha=0.2, color='red', label='Min-Max Range')
-    if std_ir:
-        ax.fill_between(episodes,
-                       [m - s for m, s in zip(mean_ir, std_ir)],
-                       [m + s for m, s in zip(mean_ir, std_ir)],
-                       alpha=0.2, color='pink', label='±1 std')
-    ax.set_xlabel('Episode', fontsize=12)
-    ax.set_ylabel('IR Activation', fontsize=12)
-    ax.set_title('IR Sensor Activation (Min/Max/Mean)', fontsize=14, fontweight='bold')
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.3)
-    plt.tight_layout()
-    ir_path = os.path.join(results_dir, f"plot_ir_{timestamp}.png")
-    plt.savefig(ir_path, dpi=150, bbox_inches='tight')
-    plt.close()
-    plots_created.append(ir_path)
-    
-    # 6. Green Detection with min/max
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(episodes, mean_green, color='lime', label='Mean Green', linewidth=2)
-    ax.plot(episodes, max_green, color='green', label='Max Green', linewidth=2, linestyle='--')
-    ax.plot(episodes, min_green, color='lightgreen', label='Min Green', linewidth=2, linestyle='--')
-    ax.fill_between(episodes, min_green, max_green, alpha=0.2, color='green', label='Min-Max Range')
-    if std_green:
-        ax.fill_between(episodes,
-                       [m - s for m, s in zip(mean_green, std_green)],
-                       [m + s for m, s in zip(mean_green, std_green)],
-                       alpha=0.2, color='lightgreen', label='±1 std')
-    ax.set_xlabel('Episode', fontsize=12)
-    ax.set_ylabel('Green Detection', fontsize=12)
-    ax.set_title('Green Detection Strength (Min/Max/Mean)', fontsize=14, fontweight='bold')
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.3)
-    plt.tight_layout()
-    green_path = os.path.join(results_dir, f"plot_green_{timestamp}.png")
-    plt.savefig(green_path, dpi=150, bbox_inches='tight')
-    plt.close()
-    plots_created.append(green_path)
-    
-    # 7. Reward Per Step with min/max
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(episodes, mean_reward_step, color='blue', label='Mean Reward/Step', linewidth=2)
-    ax.plot(episodes, max_reward_step, color='green', label='Max Reward/Step', linewidth=2, linestyle='--')
-    ax.plot(episodes, min_reward_step, color='red', label='Min Reward/Step', linewidth=2, linestyle='--')
-    ax.fill_between(episodes, min_reward_step, max_reward_step, alpha=0.2, color='blue', label='Min-Max Range')
-    if std_reward_step:
-        ax.fill_between(episodes,
-                       [m - s for m, s in zip(mean_reward_step, std_reward_step)],
-                       [m + s for m, s in zip(mean_reward_step, std_reward_step)],
-                       alpha=0.2, color='lightblue', label='±1 std')
-    ax.set_xlabel('Episode', fontsize=12)
-    ax.set_ylabel('Reward Per Step', fontsize=12)
-    ax.set_title('Reward Per Step (Min/Max/Mean)', fontsize=14, fontweight='bold')
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.
+    Args:
+        state_dim: Dimension of the state space
+        action_dim: Dimension of continuous action space
+        lr: Learning rate for actor and critic networks
+        gamma: Discount factor
+        tau: Soft update coefficient for target networks
+        alpha: Entropy coefficient (exploration-exploitation balance).
+               Higher values encourage more exploration through entropy.
+        batch_size: Batch size for training
+        replay_size: Size of replay buffer
+    """
+    def __init__(
+            self, state_dim: int, action_dim: int,
+            lr=3e-4, gamma=0.99, tau=0.005, alpha=0.1,
+            batch_size=64, replay_size=100000,
+        ):
+        self.state_dim = state_dim
+        self.action_dim = action_dim
+        self.gamma = gamma
+        self.tau = tau
+        self.alpha = alpha  # Entropy coefficient - can be modified during training
+        self.batch_size = batch_size
+
+        self.replay_buffer = ReplayBuffer(replay_size)
+
+        # networks
+        self.actor = self._build_actor()
+        self.critic1 = self._build_critic()
+        self.critic2 = self._build_critic()
+        self.target_critic1 = self._build_critic()
+        self.target_critic2 = self._build_critic()
+        self.target_critic1.set_weights(self.critic1.get_weights())
+        self.target_critic2.set_weights(self.critic2.get_weights())
+
+        self.actor_opt = keras.optimizers.Adam(lr)
+        self.critic_opt = keras.optimizers.Adam(lr)
+        
+        # Log std bounds for numerical stability
+        self.log_std_min = -20
+        self.log_std_max = 2
+
+    def _build_actor(self):
+        """Build actor network that outputs mean and log_std for Gaussian policy."""
+        inp = layers.Input(shape=(self.state_dim,))
+        x = layers.Dense(256, activation='relu')(inp)
+        x = layers.Dense(256, activation='relu')(x)
+        
+        # Output mean and log_std for Gaussian distribution
+        mean = layers.Dense(self.action_dim)(x)
+        log_std = layers.Dense(self.action_dim)(x)
+        
+        model = keras.Model(inp, [mean, log_std])
+        return model
+
+    def _build_critic(self):
+        """Build critic network that takes state and action as input."""
+        state_input = layers.Input(shape=(self.state_dim,))
+        action_input = layers.Input(shape=(self.action_dim,))
+        
+        # Concatenate state and action
+        x = layers.Concatenate()([state_input, action_input])
+        x = layers.Dense(256, activation='relu')(x)
+        x = layers.Dense(256, activation='relu')(x)
+        q_value = layers.Dense(1)(x)  # Single Q-value output
+        
+        return keras.Model([state_input, action_input], q_value)
+
+    def select_action(self, state: np.ndarray, training: bool = True):
+        """Select action using Gaussian policy with reparameterization."""
+        s = state.reshape(1, -1).astype(np.float32)
+        mean, log_std = self.actor(s, training=False)
+        
+        if training:
+            # Sample from Gaussian distribution
+            std = tf.exp(log_std)
+            action = mean + std * tf.random.normal(tf.shape(mean))
+        else:
+            # Use mean for deterministic evaluation
+            action = mean
+        
+        # Apply tanh squashing and scale to action bounds
+        action = tf.tanh(action)
+        
+        return action.numpy()[0]
+
+    def train_step(self) -> Optional[dict]:
+        if len(self.replay_buffer) < self.batch_size:
+            return None
+
+        states, actions, rewards, next_states, dones = self.replay_buffer.sample(self.batch_size)
+        states = states.astype(np.float32)
+        next_states = next_states.astype(np.float32)
+        actions = actions.astype(np.float32)
+        rewards = rewards.reshape(-1, 1).astype(np.float32)
+        dones = dones.reshape(-1, 1).astype(np.float32)
+
+        # Compute target Q-values
+        next_mean, next_log_std = self.actor(next_states, training=False)
+        next_std = tf.exp(tf.clip_by_value(next_log_std, self.log_std_min, self.log_std_max))
+        
+        # Sample next actions with reparameterization
+        eps = tf.random.normal(tf.shape(next_mean))
+        next_actions_unsquashed = next_mean + next_std * eps
+        next_actions = tf.tanh(next_actions_unsquashed)
+        
+        # Compute log probability of next actions
+        next_log_probs = -0.5 * (tf.square((next_actions_unsquashed - next_mean) / (next_std + 1e-8)) + 
+                                  2 * next_log_std + np.log(2 * np.pi))
+        next_log_probs = tf.reduce_sum(next_log_probs, axis=1, keepdims=True)
+        # Correction for tanh squashing
+        next_log_probs -= tf.reduce_sum(tf.math.log(1 - tf.square(next_actions) + 1e-6), axis=1, keepdims=True)
+        
+        # Target Q-values for next state
+        target_q1_next = self.target_critic1([next_states, next_actions], training=False)
+        target_q2_next = self.target_critic2([next_states, next_actions], training=False)
+        target_q_next = tf.minimum(target_q1_next, target_q2_next)
+        
+        # Soft Q-value: E[Q] - alpha * H (entropy term)
+        next_value = target_q_next - self.alpha * next_log_probs
+        
+        # TD target
+        y = rewards + self.gamma * (1 - dones) * next_value
+
+        # Update critics
+        with tf.GradientTape() as tape:
+            q1 = self.critic1([states, actions], training=True)
+            q2 = self.critic2([states, actions], training=True)
+            
+            c_loss = tf.reduce_mean((q1 - y)**2) + tf.reduce_mean((q2 - y)**2)
+        
+        critic_vars = self.critic1.trainable_variables + self.critic2.trainable_variables
+        grads = tape.gradient(c_loss, critic_vars)
+        self.critic_opt.apply_gradients(zip(grads, critic_vars))
+
+        # Update actor
+        with tf.GradientTape() as tape:
+            mean, log_std = self.actor(states, training=True)
+            std = tf.exp(tf.clip_by_value(log_std, self.log_std_min, self.log_std_max))
+            
+            # Reparameterization trick
+            eps = tf.random.normal(tf.shape(mean))
+            actions_unsquashed = mean + std * eps
+            sampled_actions = tf.tanh(actions_unsquashed)
+            
+            # Log probability
+            log_probs = -0.5 * (tf.square((actions_unsquashed - mean) / (std + 1e-8)) + 
+                                2 * log_std + np.log(2 * np.pi))
+            log_probs = tf.reduce_sum(log_probs, axis=1, keepdims=True)
+            log_probs -= tf.reduce_sum(tf.math.log(1 - tf.square(sampled_actions) + 1e-6), axis=1, keepdims=True)
+            
+            # Q-values for sampled actions
+            q1_pi = self.critic1([states, sampled_actions], training=False)
+            q2_pi = self.critic2([states, sampled_actions], training=False)
+            q_pi = tf.minimum(q1_pi, q2_pi)
+            
+            # Actor loss: maximize Q - alpha * log_prob
+            a_loss = tf.reduce_mean(self.alpha * log_probs - q_pi)
+        
+        actor_grads = tape.gradient(a_loss, self.actor.trainable_variables)
+        self.actor_opt.apply_gradients(zip(actor_grads, self.actor.trainable_variables))
+
+        # Soft update target networks
+        for var, tgt in zip(self.critic1.variables, self.target_critic1.variables):
+            tgt.assign(self.tau * var + (1 - self.tau) * tgt)
+        for var, tgt in zip(self.critic2.variables, self.target_critic2.variables):
+            tgt.assign(self.tau * var + (1 - self.tau) * tgt)
+
+        return {
+            "critic_loss": float(c_loss.numpy()),
+            "actor_loss": float(a_loss.numpy()),
+            "q1_value": float(tf.reduce_mean(q1).numpy()),
+            "q2_value": float(tf.reduce_mean(q2).numpy()),
+            "alpha": float(self.alpha),
+            "replay_buffer_size": len(self.replay_buffer)
+        }
+
+    def save_model(self, filepath: str) -> None:
+        """Save actor model."""
+        self.actor.save(filepath)
+
+    def load_model(self, filepath: str) -> None:
+        """Load actor model."""
+        self.actor = keras.models.load_model(filepath)
+
+    def get_properties(self) -> dict:
+        """Return agent hyperparameters for logging."""
+        return {
+            "algorithm": "SAC_Continuous",
+            "state_dim": int(self.state_dim),
+            "action_dim": int(self.action_dim),
+            "learning_rate": float(self.actor_opt.learning_rate.numpy()),
+            "gamma": float(self.gamma),
+            "tau": float(self.tau),
+            "alpha": float(self.alpha),
+            "batch_size": int(self.batch_size),
+            "replay_buffer_size": int(self.replay_buffer.buffer.maxlen),
+        }
