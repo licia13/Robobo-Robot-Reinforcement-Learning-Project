@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""
-Usage: `python train.py --simulation` or `--hardware`.
-"""
+
 import sys
 import os
 import json
 import numpy as np
 from datetime import datetime
+import tensorflow as tf
 
 from robobo_interface import SimulationRobobo, HardwareRobobo
 
@@ -15,10 +14,157 @@ from learning_machines import RoboboIREnv, SACAgent, plot_training_statistics
 AGENT = "sac"
 
 INIT_MODEL_PATH = None
-# INIT_MODEL_PATH = "/root/results/sac_15-01-2026_16-19-31/sac_model_final.h5"
 INSTANCE = None
 
+def get_action_distribution_params(agent, state):
+    """Get the distribution parameters (mean, log_std, std) for both wheels."""
+    state_reshaped = state.reshape(1, -1).astype(np.float32)
+    mean, log_std = agent.actor(state_reshaped, training=False)
+    
+    # Clip log_std to valid range
+    log_std_clipped = tf.clip_by_value(log_std, agent.log_std_min, agent.log_std_max)
+    std = tf.exp(log_std_clipped)
+    
+    # Convert to numpy
+    mean_np = mean.numpy()[0]  # Shape: (2,)
+    log_std_np = log_std_clipped.numpy()[0]  # Shape: (2,)
+    std_np = std.numpy()[0]  # Shape: (2,)
+    
+    return {
+        "mean_left": float(mean_np[0]),
+        "mean_right": float(mean_np[1]),
+        "log_std_left": float(log_std_np[0]),
+        "log_std_right": float(log_std_np[1]),
+        "std_left": float(std_np[0]),
+        "std_right": float(std_np[1]),
+    }
+
+def compute_q_value_stats(agent, state):
+    """Compute Q-value statistics from critic networks."""
+    try:
+        state_reshaped = state.reshape(1, -1).astype(np.float32)
+        mean, _ = agent.actor(state_reshaped, training=False)
+        q1 = agent.critic1(state_reshaped, mean)
+        q2 = agent.critic2(state_reshaped, mean)
+        q_min = float(tf.reduce_min([q1, q2]).numpy())
+        q_max = float(tf.reduce_max([q1, q2]).numpy())
+        q_mean = float((q1 + q2).numpy()[0][0] / 2.0)
+        return {"mean": q_mean, "min": q_min, "max": q_max}
+    except:
+        return None
+
+def compute_policy_entropy(agent, state):
+    """Compute policy entropy for exploration measure."""
+    try:
+        state_reshaped = state.reshape(1, -1).astype(np.float32)
+        mean, log_std = agent.actor(state_reshaped, training=False)
+        log_std_clipped = tf.clip_by_value(log_std, agent.log_std_min, agent.log_std_max)
+        std = tf.exp(log_std_clipped)
+        # Entropy of Gaussian: 0.5 * log(2*pi*e*sigma^2) per dimension
+        entropy = 0.5 * tf.reduce_sum(tf.math.log(2 * np.pi * np.e * std**2))
+        return float(entropy.numpy())
+    except:
+        return None
+
+def compute_action_statistics(actions_array):
+    """Compute comprehensive statistics on action arrays."""
+    if len(actions_array) == 0:
+        return {}
+    
+    actions = np.array(actions_array)
+    left_actions = actions[:, 0]
+    right_actions = actions[:, 1]
+    
+    # Basic statistics per wheel
+    stats = {
+        # Left wheel statistics
+        "left_mean": float(np.mean(left_actions)),
+        "left_std": float(np.std(left_actions)),
+        "left_min": float(np.min(left_actions)),
+        "left_max": float(np.max(left_actions)),
+        "left_median": float(np.median(left_actions)),
+        "left_q25": float(np.percentile(left_actions, 25)),
+        "left_q75": float(np.percentile(left_actions, 75)),
+        
+        # Right wheel statistics
+        "right_mean": float(np.mean(right_actions)),
+        "right_std": float(np.std(right_actions)),
+        "right_min": float(np.min(right_actions)),
+        "right_max": float(np.max(right_actions)),
+        "right_median": float(np.median(right_actions)),
+        "right_q25": float(np.percentile(right_actions, 25)),
+        "right_q75": float(np.percentile(right_actions, 75)),
+        
+        # Joint statistics
+        "action_correlation": float(np.corrcoef(left_actions, right_actions)[0, 1]),
+        "action_covariance": float(np.cov(left_actions, right_actions)[0, 1]),
+        
+        # Magnitude statistics
+        "mean_magnitude": float(np.mean([np.linalg.norm(a) for a in actions])),
+        "std_magnitude": float(np.std([np.linalg.norm(a) for a in actions])),
+        "max_magnitude": float(np.max([np.linalg.norm(a) for a in actions])),
+        
+        # Direction statistics
+        "forward_ratio": float(np.mean([(l + r) > 0 for l, r in zip(left_actions, right_actions)])),
+        "backward_ratio": float(np.mean([(l + r) < 0 for l, r in zip(left_actions, right_actions)])),
+        "turn_left_ratio": float(np.mean([(l - r) > 0 for l, r in zip(left_actions, right_actions)])),
+        "turn_right_ratio": float(np.mean([(r - l) > 0 for l, r in zip(left_actions, right_actions)])),
+        "straight_ratio": float(np.mean([abs(l - r) < 0.1 for l, r in zip(left_actions, right_actions)])),
+        
+        # Action range utilization
+        "left_range_utilization": float((np.max(left_actions) - np.min(left_actions)) / 2.0),
+        "right_range_utilization": float((np.max(right_actions) - np.min(right_actions)) / 2.0),
+    }
+    
+    return stats
+
+def compute_distribution_statistics(distribution_params_list):
+    """Compute statistics on the policy distribution parameters."""
+    if len(distribution_params_list) == 0:
+        return {}
+    
+    # Extract arrays
+    mean_left = np.array([d["mean_left"] for d in distribution_params_list])
+    mean_right = np.array([d["mean_right"] for d in distribution_params_list])
+    log_std_left = np.array([d["log_std_left"] for d in distribution_params_list])
+    log_std_right = np.array([d["log_std_right"] for d in distribution_params_list])
+    std_left = np.array([d["std_left"] for d in distribution_params_list])
+    std_right = np.array([d["std_right"] for d in distribution_params_list])
+    
+    stats = {
+        # Mean statistics
+        "mean_left_mean": float(np.mean(mean_left)),
+        "mean_left_std": float(np.std(mean_left)),
+        "mean_right_mean": float(np.mean(mean_right)),
+        "mean_right_std": float(np.std(mean_right)),
+        
+        # Log std statistics (exploration measure)
+        "log_std_left_mean": float(np.mean(log_std_left)),
+        "log_std_left_std": float(np.std(log_std_left)),
+        "log_std_right_mean": float(np.mean(log_std_right)),
+        "log_std_right_std": float(np.std(log_std_right)),
+        
+        # Std statistics
+        "std_left_mean": float(np.mean(std_left)),
+        "std_left_std": float(np.std(std_left)),
+        "std_right_mean": float(np.mean(std_right)),
+        "std_right_std": float(np.std(std_right)),
+        
+        # Distribution correlation
+        "mean_correlation": float(np.corrcoef(mean_left, mean_right)[0, 1]),
+        "std_correlation": float(np.corrcoef(std_left, std_right)[0, 1]),
+        
+        # Exploration metrics (higher std = more exploration)
+        "mean_exploration_left": float(np.mean(std_left)),
+        "mean_exploration_right": float(np.mean(std_right)),
+        "total_exploration": float(np.mean(std_left) + np.mean(std_right)),
+    }
+    
+    return stats
+
 def main():
+    global INSTANCE
+    
     if len(sys.argv) < 2:
         raise ValueError("Pass --hardware or --simulation")
     mode = sys.argv[1]
@@ -31,7 +177,10 @@ def main():
     else:
         raise ValueError("Invalid mode")
 
-    env = RoboboIREnv(rob=rob)
+    num_episodes = 100
+    max_steps = 100
+
+    env = RoboboIREnv(rob=rob, max_steps=max_steps)
 
     # create a small sample to infer dims
     sample_obs, _ = env.reset()
@@ -44,8 +193,6 @@ def main():
         agent.load_model(INIT_MODEL_PATH)
         print(f"Initialized training from model: {INIT_MODEL_PATH}")
 
-    num_episodes = 150
-    max_steps = 10
     stats = []
 
     # Make logging directory
@@ -67,8 +214,8 @@ def main():
 
     log_file_path = os.path.join(results_dir, f"training_log_{ts}.txt")
     log_file = open(log_file_path, 'w')
-    log_file.write(f"Training Log - Episode | Step | State | Green Detection Bands | ViT Food Score | Action\n")
-    log_file.write("=" * 150 + "\n")
+    log_file.write(f"Training Log - Episode | Step | State | Green Detection Bands | Action | Distribution Params\n")
+    log_file.write("=" * 200 + "\n")
 
     # Set phone tilt to see food
     rob.set_phone_tilt_blocking(109, 100)
@@ -80,38 +227,72 @@ def main():
         episode_collisions = 0
         episode_food_collected = 0
         
+        # Action space tracking
+        episode_actions = []
+        episode_distribution_params = []
+        
+        # Additional tracking for comprehensive statistics
+        episode_states = []
+        episode_ir_values = []
+        episode_green_values = []
+        episode_rewards_per_step = []
+        episode_q_values = []
+        episode_entropies = []
+        
         for t in range(max_steps):
-            # Select continuous action
+            # Get distribution parameters BEFORE sampling action
+            dist_params = get_action_distribution_params(agent, obs)
+            episode_distribution_params.append(dist_params)
+            
+            # Compute Q-value and entropy
+            q_val = compute_q_value_stats(agent, obs)
+            if q_val:
+                episode_q_values.append(q_val)
+            entropy = compute_policy_entropy(agent, obs)
+            if entropy is not None:
+                episode_entropies.append(entropy)
+            
+            # Select continuous action (samples from the distribution)
             a = agent.select_action(obs, training=True)
+            episode_actions.append(a.copy())
+            
+            # Track states and observations
+            episode_states.append(obs.copy())
+            episode_ir_values.append(obs[:8].copy())
+            num_bands = env.num_image_detection_bands
+            episode_green_values.append(obs[8:8+num_bands].copy())
             
             # Format state as readable string
             state_str = "[" + ", ".join([f"{s:.3f}" for s in obs[:8]]) + "]"
-            # Extract all K green detection bands
-            num_bands = env.num_image_detection_bands
-            green_bands = obs[8:8+num_bands] if len(obs) > 8 else []
+            green_bands = obs[8:8+num_bands]
             green_str = "[" + ", ".join([f"{g:.3f}" for g in green_bands]) + "]"
-            # ViT food score is at index 8+K
-            vit_food_score = obs[8+num_bands] if len(obs) > 8+num_bands else 0.0
-            
+
             # Format action as readable string
             action_str = f"[L:{a[0]:.3f}, R:{a[1]:.3f}]"
+            
+            # Format distribution parameters
+            dist_str = f"μL:{dist_params['mean_left']:.3f} σL:{dist_params['std_left']:.3f} | μR:{dist_params['mean_right']:.3f} σR:{dist_params['std_right']:.3f}"
             
             # Print to screen
             print(f"\n--- Episode {ep+1} | Step {t+1} ---")
             print(f"State (IRs): {state_str}")
             print(f"Green Detection Bands: {green_str}")
-            print(f"ViT Food Score: {vit_food_score:.4f}")
             print(f"Action (wheel speeds): {action_str}")
+            print(f"Policy Distribution: {dist_str}")
             
             # Write to log file
             log_file.write(f"Episode {ep+1} | Step {t+1} | ")
             log_file.write(f"State: {state_str} | ")
-            log_file.write(f"Green Bands: {green_str} | ViT: {vit_food_score:.4f} | ")
-            log_file.write(f"Action: {action_str}\n")
+            log_file.write(f"Green Bands: {green_str} | ")
+            log_file.write(f"Action: {action_str} | ")
+            log_file.write(f"Dist: {dist_str}\n")
             log_file.flush()
             
             # Execute action
             next_obs, reward, done, truncated, info = env.step(a)
+            
+            # Track rewards
+            episode_rewards_per_step.append(reward)
             
             # Track food collection
             if 'food_collected' in info and info['food_collected'] > 0:
@@ -136,6 +317,15 @@ def main():
                 print(f"Episode finished after {t+1} timesteps")
                 break
         
+        # Compute action space statistics
+        action_stats = compute_action_statistics(episode_actions)
+        distribution_stats = compute_distribution_statistics(episode_distribution_params)
+        
+        # Compute statistics from tracked data
+        episode_ir_array = np.array(episode_ir_values) if episode_ir_values else np.array([])
+        episode_green_array = np.array(episode_green_values) if episode_green_values else np.array([])
+        episode_rewards_array = np.array(episode_rewards_per_step) if episode_rewards_per_step else np.array([])
+        
         # Store comprehensive statistics
         episode_stat = {
             "episode": int(ep),
@@ -144,23 +334,78 @@ def main():
             "collisions": int(episode_collisions),
             "food_collected": int(episode_food_collected),
             "mean_loss": float(np.mean(episode_losses)) if episode_losses else None,
+            "min_loss": float(np.min(episode_losses)) if episode_losses else None,
+            "max_loss": float(np.max(episode_losses)) if episode_losses else None,
+            
+            # Q-value statistics
+            "mean_q_value": float(np.mean([q["mean"] for q in episode_q_values])) if episode_q_values else None,
+            "std_q_value": float(np.std([q["mean"] for q in episode_q_values])) if episode_q_values else None,
+            "min_q_value": float(np.min([q["min"] for q in episode_q_values])) if episode_q_values else None,
+            "max_q_value": float(np.max([q["max"] for q in episode_q_values])) if episode_q_values else None,
+            
+            # Policy entropy
+            "mean_policy_entropy": float(np.mean(episode_entropies)) if episode_entropies else None,
+            "std_policy_entropy": float(np.std(episode_entropies)) if episode_entropies else None,
+            "min_policy_entropy": float(np.min(episode_entropies)) if episode_entropies else None,
+            "max_policy_entropy": float(np.max(episode_entropies)) if episode_entropies else None,
+            
+            # IR sensor statistics
+            "mean_ir_activation": float(np.mean(episode_ir_array)) if len(episode_ir_array) > 0 else 0.0,
+            "max_ir_activation": float(np.max(episode_ir_array)) if len(episode_ir_array) > 0 else 0.0,
+            "min_ir_activation": float(np.min(episode_ir_array)) if len(episode_ir_array) > 0 else 0.0,
+            "std_ir_activation": float(np.std(episode_ir_array)) if len(episode_ir_array) > 0 else 0.0,
+            "mean_ir_per_sensor": [float(x) for x in np.mean(episode_ir_array, axis=0)] if len(episode_ir_array) > 0 else [],
+            "max_ir_per_sensor": [float(x) for x in np.max(episode_ir_array, axis=0)] if len(episode_ir_array) > 0 else [],
+            "min_ir_per_sensor": [float(x) for x in np.min(episode_ir_array, axis=0)] if len(episode_ir_array) > 0 else [],
+            
+            # Green detection statistics
+            "mean_green_detection": float(np.mean(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
+            "max_green_detection": float(np.max(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
+            "min_green_detection": float(np.min(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
+            "green_detection_std": float(np.std(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
+            "mean_green_per_band": [float(x) for x in np.mean(episode_green_array, axis=0)] if len(episode_green_array) > 0 else [],
+            "max_green_per_band": [float(x) for x in np.max(episode_green_array, axis=0)] if len(episode_green_array) > 0 else [],
+            "min_green_per_band": [float(x) for x in np.min(episode_green_array, axis=0)] if len(episode_green_array) > 0 else [],
+            
+            # Reward per step statistics
+            "mean_reward_per_step": float(np.mean(episode_rewards_array)) if len(episode_rewards_array) > 0 else 0.0,
+            "max_reward_per_step": float(np.max(episode_rewards_array)) if len(episode_rewards_array) > 0 else 0.0,
+            "min_reward_per_step": float(np.min(episode_rewards_array)) if len(episode_rewards_array) > 0 else 0.0,
+            "std_reward_per_step": float(np.std(episode_rewards_array)) if len(episode_rewards_array) > 0 else 0.0,
+            
+            # Task performance
+            "success": bool(episode_food_collected > 0),
+            "collision_free": bool(episode_collisions == 0),
+            "food_collection_rate": float(episode_food_collected / (t + 1)) if (t + 1) > 0 else 0.0,
+            "collision_rate": float(episode_collisions / (t + 1)) if (t + 1) > 0 else 0.0,
+            
+            # Action space statistics - sampled actions
+            **action_stats,
+            
+            # Policy distribution statistics
+            **distribution_stats,
         }
         stats.append(episode_stat)
 
         # Save intermediate model
         if ep % 20 == 0:
             intermediate_model_path = os.path.join(results_dir, f"{AGENT}_model_ep{ep+1}.h5")
+            os.makedirs(results_dir, exist_ok=True)
             agent.save_model(intermediate_model_path)
             with open(os.path.join(results_dir, f"stats_{ts}.json"), "w") as f:
                 json.dump(stats, f, indent=2)
 
         print(f"\nEpisode {ep+1}/{num_episodes}  reward={total_reward:.2f} collisions={episode_collisions} food={episode_food_collected}")
+        print(f"  Action Stats: L={action_stats.get('left_mean', 0):.3f}±{action_stats.get('left_std', 0):.3f} | R={action_stats.get('right_mean', 0):.3f}±{action_stats.get('right_std', 0):.3f}")
+        print(f"  Policy Dist: μL={distribution_stats.get('mean_left_mean', 0):.3f} σL={distribution_stats.get('std_left_mean', 0):.3f} | μR={distribution_stats.get('mean_right_mean', 0):.3f} σR={distribution_stats.get('std_right_mean', 0):.3f}")
+        print(f"  Exploration: {distribution_stats.get('total_exploration', 0):.4f} | Correlation: {action_stats.get('action_correlation', 0):.3f}")
 
     # Close log file
     log_file.close()
 
     # Save model and stats
     model_path = os.path.join(results_dir, f"{AGENT}_model_final.h5")
+    os.makedirs(results_dir, exist_ok=True)
     agent.save_model(model_path)
     with open(os.path.join(results_dir, f"stats_{ts}.json"), "w") as f:
         json.dump(stats, f, indent=2)

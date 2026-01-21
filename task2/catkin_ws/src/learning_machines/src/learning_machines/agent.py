@@ -74,7 +74,7 @@ class SACAgent:
     """
     def __init__(
             self, state_dim: int, action_dim: int,
-            lr=3e-4, gamma=0.99, tau=0.005,alpha=0.0,
+            lr=3e-4, gamma=0.99, tau=0.005, alpha=0.1,
             batch_size=64, replay_size=100000,
         ):
         self.state_dim = state_dim

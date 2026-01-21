@@ -15,35 +15,31 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from robobo_interface import HardwareRobobo, SimulationRobobo
-from learning_machines import RoboboIREnv, SACAgent, DQNAgent
+from learning_machines import RoboboIREnv, SACAgent
 
 # Global configuration
 AGENT = "sac"
-timestamp = "15-01-2026_20-35-35"
-MODEL_PATH = f"/root/results/{AGENT}_simulation_{timestamp}/{AGENT}_model_final.h5"
+timestamp = "20-01-2026_16-34-15"
+MODEL_PATH = f"/root/results/{AGENT}_simulation_{timestamp}/{AGENT}_model_ep41.h5"
 NUM_STEPS = 400
 RESULTS_DIR = f"/root/results/{AGENT}_hardware"
 
 
-def get_action_probabilities(agent, state, agent_type):
-    """Get action probabilities from agent's policy."""
+def get_action_distribution(agent, state):
+    """Get action distribution from agent's policy (mean and std from Gaussian policy)."""
     state_reshaped = state.reshape(1, -1).astype(np.float32)
     
-    if agent_type == 'dqn':
-        q_vals = agent.q_network.predict(state_reshaped, verbose=0)[0]
-        # Convert Q-values to probabilities using softmax
-        exp_q = np.exp(q_vals - np.max(q_vals))
-        probs = exp_q / np.sum(exp_q)
-        return probs, q_vals
-    elif agent_type == 'sac':
-        # Get logits from actor network
-        logits = agent.actor.predict(state_reshaped, verbose=0)[0]
-        # Convert logits to probabilities using softmax
-        exp_logits = np.exp(logits - np.max(logits))
-        probs = exp_logits / np.sum(exp_logits)
-        return probs, logits
-    else:
-        raise ValueError("Invalid agent type")
+    # Get mean and log_std from actor network
+    mean, log_std = agent.actor(state_reshaped, training=False)
+    
+    # Convert to numpy if needed
+    if hasattr(mean, 'numpy'):
+        mean = mean.numpy()
+    if hasattr(log_std, 'numpy'):
+        log_std = log_std.numpy()
+    
+    std = np.exp(log_std)
+    return mean[0], std[0]
 
 
 def build_env(mode: str) -> Tuple[RoboboIREnv, str]:
@@ -51,23 +47,15 @@ def build_env(mode: str) -> Tuple[RoboboIREnv, str]:
         rob = HardwareRobobo(camera=False)
         hw_type = "hardware"
     else:
-        rob = SimulationRobobo()#identifier=1)
+        rob = SimulationRobobo()
         hw_type = "simulation"
-    env = RoboboIREnv(rob=rob)
+    env = RoboboIREnv(rob=rob, max_steps=150)
     return env, hw_type
 
 
 def load_agent(state_dim: int, action_dim: int):
-    if AGENT == "dqn":
-        agent = DQNAgent(state_dim=state_dim, action_dim=action_dim)
-    elif AGENT == "sac":
-        agent = SACAgent(state_dim=state_dim, action_dim=action_dim, epsilon_start=0.0, epsilon_end=0.0)
-    else:
-        raise ValueError("Invalid agent type")
-
+    agent = SACAgent(state_dim=state_dim, action_dim=action_dim)
     agent.load_model(MODEL_PATH)
-    if hasattr(agent, "epsilon"):
-        agent.epsilon = 0.0
     return agent
 
 
@@ -78,30 +66,33 @@ def run_rollout(env: RoboboIREnv, agent, steps: int, log_file):
     for step in range(steps):
         states.append(obs.tolist())
         
-        # Get action probabilities BEFORE selecting action
-        action_probs, q_vals = get_action_probabilities(agent, obs, AGENT)
+        # Get action distribution BEFORE selecting action
+        mean, std = get_action_distribution(agent, obs)
         
-        # Select action
+        # Select action (deterministic during deployment)
         action = agent.select_action(obs, training=False)
-        actions.append(int(action))
+        actions.append(action.tolist())
         
         # Format state as readable string
         state_str = "[" + ", ".join([f"{s:.3f}" for s in obs]) + "]"
         
-        # Format action distribution as readable string
-        action_dist_str = " | ".join([f"{env.actions[i]}: {action_probs[i]:.4f}" for i in range(len(env.actions))])
+        # Format action as readable string
+        action_str = f"[L:{action[0]:.3f}, R:{action[1]:.3f}]"
+        
+        # Format policy distribution as readable string
+        policy_str = f"μ=[{mean[0]:.3f}, {mean[1]:.3f}] σ=[{std[0]:.3f}, {std[1]:.3f}]"
         
         # Print to screen
         print(f"\n--- Step {step+1}/{steps} ---")
         print(f"State: {state_str}")
-        print(f"Action Distribution: {action_dist_str}")
-        print(f"Selected Action: {env.actions[action]} (probability: {action_probs[action]:.4f})")
+        print(f"Policy Distribution: {policy_str}")
+        print(f"Selected Action (tanh-scaled): {action_str}")
         
         # Write to log file
         log_file.write(f"Step {step+1} | ")
         log_file.write(f"State: {state_str} | ")
-        log_file.write(f"Action Distribution: {action_dist_str} | ")
-        log_file.write(f"Selected: {env.actions[action]} (prob: {action_probs[action]:.4f})\n")
+        log_file.write(f"Policy: {policy_str} | ")
+        log_file.write(f"Action: {action_str}\n")
         log_file.flush()
         
         # Execute action
@@ -117,7 +108,7 @@ def run_rollout(env: RoboboIREnv, agent, steps: int, log_file):
             log_file.write("  -> Episode terminated, resetting...\n")
             obs, _ = env.reset()
             
-    return np.array(states, dtype=np.float32), np.array(rewards, dtype=np.float32), np.array(actions, dtype=np.int32)
+    return np.array(states, dtype=np.float32), np.array(rewards, dtype=np.float32), np.array(actions, dtype=np.float32)
 
 
 def save_raw(states: np.ndarray, rewards: np.ndarray, actions: np.ndarray, basepath: str) -> None:
@@ -152,6 +143,21 @@ def plot_states(states: np.ndarray, basepath: str) -> None:
     plt.close()
 
 
+def plot_actions(actions: np.ndarray, basepath: str) -> None:
+    """Plot continuous action values over time."""
+    plt.figure()
+    plt.plot(actions[:, 0], label="Left wheel speed")
+    plt.plot(actions[:, 1], label="Right wheel speed")
+    plt.title("Action values over time")
+    plt.xlabel("Step")
+    plt.ylabel("Normalized speed [-1, 1]")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(f"{basepath}_actions.png")
+    plt.savefig(f"{basepath}_actions.pdf")
+    plt.close()
+
+
 def main():
     if len(sys.argv) < 2:
         raise ValueError("Pass --hardware or --simulation")
@@ -168,7 +174,7 @@ def main():
     env, hw_type = build_env(mode)
     sample_obs, _ = env.reset()
     state_dim = int(np.array(sample_obs).reshape(-1).shape[0])
-    action_dim = env.action_space.n
+    action_dim = env.action_space.shape[0]  # Continuous action space
 
     agent = load_agent(state_dim, action_dim)
 
@@ -178,8 +184,8 @@ def main():
     log_file_path = f"{basepath}_log.txt"
     
     with open(log_file_path, 'w') as log_file:
-        log_file.write(f"Deployment Log - Step | State | Action Distribution | Probability of Selected Action | Reward\n")
-        log_file.write("=" * 100 + "\n")
+        log_file.write(f"Deployment Log - Step | State | Policy Distribution | Action | Reward\n")
+        log_file.write("=" * 150 + "\n")
         
         states, rewards, actions = run_rollout(env, agent, NUM_STEPS, log_file)
     
@@ -188,6 +194,7 @@ def main():
     save_raw(states, rewards, actions, basepath)
     plot_rewards(rewards, basepath)
     plot_states(states, basepath)
+    plot_actions(actions, basepath)
     
     print(f"\nSaved rollout data and plots to {RESULTS_DIR}")
     print(f"Saved log to {log_file_path}")
