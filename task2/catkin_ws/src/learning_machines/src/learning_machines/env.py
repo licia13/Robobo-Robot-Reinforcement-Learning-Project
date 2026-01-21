@@ -143,7 +143,7 @@ class RoboboIREnv(gym.Env):
         
         # Check if food was collected
         food_after = self.get_food_count()
-        food_collected = food_before - food_after
+        food_collected = food_after - food_before
         if food_collected > 0:
             self.food_collected_this_episode += food_collected
             print(f"Food collected! Total this episode: {self.food_collected_this_episode}")
