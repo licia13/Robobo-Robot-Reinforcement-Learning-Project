@@ -74,7 +74,7 @@ class SACAgent:
     """
     def __init__(
             self, state_dim: int, action_dim: int,
-            lr=3e-4, gamma=0.99, tau=0.005, alpha=0.1,
+            lr=1e-4, gamma=0.99, tau=0.005, alpha=0.1,
             batch_size=64, replay_size=100000,
         ):
         self.state_dim = state_dim
@@ -179,7 +179,7 @@ class SACAgent:
         target_q_next = tf.minimum(target_q1_next, target_q2_next)
         
         # Soft Q-value: E[Q] - alpha * H (entropy term)
-        next_value = target_q_next - self.alpha * next_log_probs
+        next_value = target_q_next + self.alpha * next_log_probs
         
         # TD target
         y = rewards + self.gamma * (1 - dones) * next_value
