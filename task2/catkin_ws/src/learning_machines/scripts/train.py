@@ -30,7 +30,7 @@ def main():
     else:
         raise ValueError("Invalid mode")
 
-    num_episodes = 20
+    num_episodes = 10
     max_steps = 100
 
     env = RoboboIREnv(rob=rob, max_steps=max_steps)
@@ -76,7 +76,10 @@ def main():
     for ep in range(num_episodes):
         obs, _ = env.reset()
         total_reward = 0.0
-        episode_losses = []
+        episode_losses = {
+            "actor": [],
+            "critic": []
+        }
         episode_collisions = 0
         episode_food_collected = 0
         
@@ -120,12 +123,20 @@ def main():
                 episode_collisions += 1
             
             agent.replay_buffer.add(obs, a, reward, next_obs, done or truncated)
-            loss = agent.train_step()
+            losses = agent.train_step()
+            
+            a_loss, c_loss = None, None
+            if losses is not None:
+                a_loss, c_loss = losses
             
             # Track loss
-            if loss is not None:
-                episode_losses.append(loss)
-            
+            if c_loss is not None:
+                episode_losses["critic"].append(c_loss)
+                print(f"Critic Loss: {c_loss:.6f}")
+            if a_loss is not None:
+                episode_losses["actor"].append(a_loss)
+                print(f"Actor Loss: {a_loss:.6f}")
+
             obs = next_obs
             total_reward += reward
             rob.sleep(0.2)
@@ -140,7 +151,8 @@ def main():
             "reward": float(total_reward),
             "collisions": int(episode_collisions),
             "food_collected": int(episode_food_collected),
-            "mean_loss": float(np.mean(episode_losses)) if episode_losses else None,
+            "mean_loss_actor": float(np.mean(episode_losses["actor"])) if episode_losses["actor"] else None,
+            "mean_loss_critic": float(np.mean(episode_losses["critic"])) if episode_losses["critic"] else None,
         }
         stats.append(episode_stat)
 

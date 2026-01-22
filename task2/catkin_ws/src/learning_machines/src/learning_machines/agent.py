@@ -40,8 +40,8 @@ def create_q_network(state_dim: int = 8, num_actions: int = 6) -> keras.Model:
     """
     model = keras.Sequential([
         layers.Input(shape=(state_dim,)),
-        layers.Dense(64, activation='relu', name='hidden1'),
-        layers.Dense(64, activation='relu', name='hidden2'),
+        layers.Dense(128, activation='relu', name='hidden1'),
+        layers.Dense(128, activation='relu', name='hidden2'),
         layers.Dense(num_actions, activation='linear', name='q_values')
     ])
     
@@ -74,7 +74,7 @@ class SACAgent:
     """
     def __init__(
             self, state_dim: int, action_dim: int,
-            lr=3e-4, gamma=0.99, tau=0.005, alpha=0.1,
+            lr=1e-3, gamma=0.99, tau=0.005, alpha=0.1,
             batch_size=64, replay_size=100000,
         ):
         self.state_dim = state_dim
@@ -105,8 +105,8 @@ class SACAgent:
     def _build_actor(self):
         """Build actor network that outputs mean and log_std for Gaussian policy."""
         inp = layers.Input(shape=(self.state_dim,))
-        x = layers.Dense(256, activation='relu')(inp)
-        x = layers.Dense(256, activation='relu')(x)
+        x = layers.Dense(128, activation='tanh')(inp)
+        x = layers.Dense(128, activation='tanh')(x)
         
         # Output mean and log_std for Gaussian distribution
         mean = layers.Dense(self.action_dim)(x)
@@ -122,8 +122,8 @@ class SACAgent:
         
         # Concatenate state and action
         x = layers.Concatenate()([state_input, action_input])
-        x = layers.Dense(256, activation='relu')(x)
-        x = layers.Dense(256, activation='relu')(x)
+        x = layers.Dense(128, activation='tanh')(x)
+        x = layers.Dense(128, activation='tanh')(x)
         q_value = layers.Dense(1)(x)  # Single Q-value output
         
         return keras.Model([state_input, action_input], q_value)
@@ -228,7 +228,7 @@ class SACAgent:
         for var, tgt in zip(self.critic2.variables, self.target_critic2.variables):
             tgt.assign(self.tau * var + (1 - self.tau) * tgt)
 
-        return float(c_loss.numpy())
+        return a_loss, float(c_loss.numpy())
 
     def save_model(self, filepath: str) -> None:
         """Save actor model."""

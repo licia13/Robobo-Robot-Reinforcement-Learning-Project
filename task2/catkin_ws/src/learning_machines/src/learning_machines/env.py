@@ -308,7 +308,7 @@ class RoboboIREnv(gym.Env):
         # Reward for going forward
         reward += max(0, action[0] + action[1])
         
-        return float(reward)
+        return float(reward) / 20.0  # Scale down reward
 
     def compute_reward_hardware(self, state: np.ndarray, action: np.ndarray, 
                                  collision: bool, food_collected: int = 0) -> float:

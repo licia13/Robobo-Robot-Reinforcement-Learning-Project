@@ -18,6 +18,8 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     steps = [s['steps'] for s in stats]
     epsilons = [s.get('epsilon', 0) for s in stats]
     losses = [s.get('mean_loss', 0) for s in stats if s.get('mean_loss') is not None]
+    actor_losses = [s.get('mean_loss_actor', 0) for s in stats if s.get('mean_loss_actor') is not None]
+    critic_losses = [s.get('mean_loss_critic', 0) for s in stats if s.get('mean_loss_critic') is not None]
     mean_q_values = [s.get('mean_q_value', 0) for s in stats if s.get('mean_q_value') is not None]
     collisions = [s.get('collisions', 0) for s in stats]
     
@@ -57,13 +59,22 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     
     # 4. Loss (if available)
     ax4 = axes[1, 0]
-    if losses:
+    if actor_losses and critic_losses:
+        loss_episodes = [s['episode'] for s in stats if s.get('mean_loss_actor') is not None]
+        ax4.plot(loss_episodes, actor_losses, alpha=0.7, color='blue', label='Actor Loss')
+        ax4.plot(loss_episodes, critic_losses, alpha=0.7, color='red', label='Critic Loss')
+        ax4.set_xlabel('Episode')
+        ax4.set_ylabel('Loss')
+        ax4.set_title('Actor & Critic Loss')
+        ax4.set_yscale('log')
+        ax4.legend()
+    elif losses:
         loss_episodes = [s['episode'] for s in stats if s.get('mean_loss') is not None]
         ax4.plot(loss_episodes, losses, alpha=0.5, color='purple')
         ax4.set_xlabel('Episode')
         ax4.set_ylabel('Loss')
         ax4.set_title('Training Loss')
-        ax4.set_yscale('log')  # Log scale for loss
+        ax4.set_yscale('log')
     else:
         ax4.text(0.5, 0.5, 'No loss data', ha='center', va='center', transform=ax4.transAxes)
         ax4.set_title('Training Loss (No Data)')
@@ -98,6 +109,23 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     plt.savefig(plot_path, dpi=150, bbox_inches='tight')
     plt.close()
     
+    # Separate actor/critic loss plot
+    if actor_losses and critic_losses:
+        fig2, ax = plt.subplots(figsize=(10, 6))
+        loss_episodes = [s['episode'] for s in stats if s.get('mean_loss_actor') is not None]
+        ax.plot(loss_episodes, actor_losses, alpha=0.7, color='blue', marker='o', markersize=3, label='Actor Loss')
+        ax.plot(loss_episodes, critic_losses, alpha=0.7, color='red', marker='o', markersize=3, label='Critic Loss')
+        ax.set_xlabel('Episode')
+        ax.set_ylabel('Loss')
+        ax.set_title('Actor & Critic Loss')
+        ax.set_yscale('log')
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        loss_plot_path = os.path.join(results_dir, f"loss_{timestamp}.png")
+        plt.savefig(loss_plot_path, dpi=150, bbox_inches='tight')
+        plt.close()
+        print(f"Saved loss plot to {loss_plot_path}")
+    
     print(f"Saved training plots to {plot_path}")
     
     # Print summary statistics
@@ -114,4 +142,8 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     print(f"Final Epsilon: {epsilons[-1]:.4f}")
     if mean_q_values:
         print(f"Final Mean Q-Value: {mean_q_values[-1]:.4f}")
+    if actor_losses:
+        print(f"Final Actor Loss: {actor_losses[-1]:.6f}")
+    if critic_losses:
+        print(f"Final Critic Loss: {critic_losses[-1]:.6f}")
     print("="*60)
