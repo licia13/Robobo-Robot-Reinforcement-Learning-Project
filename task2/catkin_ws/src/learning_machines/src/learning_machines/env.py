@@ -87,6 +87,12 @@ class RoboboIREnv(gym.Env):
         
         # Food collection tracking
         self.food_collected_this_episode = 0
+        
+        # Green detection tracking for hardware food collection
+        self._prev_green_sum = 0.0
+        self._green_detection_threshold = 0.3  # Minimum green sum to consider food visible
+        self._green_drop_threshold = 0.2  # Minimum drop to consider food collected
+        self._tracking_food = False  # Whether we're currently tracking a potential food item
 
     def reset(self, *, seed=None, options=None):
         if isinstance(self.rob, SimulationRobobo):
@@ -132,19 +138,53 @@ class RoboboIREnv(gym.Env):
         # reset step counter and food counter
         self._step_count = 0
         self.food_collected_this_episode = 0
+        
+        # Reset green detection tracking
+        self._prev_green_sum = 0.0
+        self._tracking_food = False
+        
         obs = self.extract_state()
         return obs, {}
 
+    
     def step(self, action):
         # Check food before action
         food_before = self.get_food_count()
+        
+        # Get green detection before action (for hardware tracking)
+        state_before = self.extract_state()
+        green_sum_before = np.sum(state_before[8:]) if len(state_before) > 8 else 0.0
         
         self.execute_action(action)
         next_state = self.extract_state()
         
         # Check if food was collected
-        food_after = self.get_food_count()
-        food_collected = food_after - food_before
+        food_collected = 0
+        
+        if self.instance == "simulation":
+            # Use simulation method (get_food_count)
+            food_after = self.get_food_count()
+            food_collected = food_after - food_before
+        else:
+            # Hardware: detect food collection via green detection drop
+            green_sum_after = np.sum(next_state[8:]) if len(next_state) > 8 else 0.0
+            
+            # If green detection is high, start tracking
+            if green_sum_after >= self._green_detection_threshold:
+                self._tracking_food = True
+                self._prev_green_sum = green_sum_after
+            # If we were tracking food and green drops significantly, food was collected
+            elif self._tracking_food and (self._prev_green_sum - green_sum_after) >= self._green_drop_threshold:
+                food_collected = 1
+                self._tracking_food = False
+                self._prev_green_sum = green_sum_after
+            else:
+                # Update previous green sum
+                self._prev_green_sum = green_sum_after
+                # If green drops too low, stop tracking
+                if green_sum_after < self._green_detection_threshold * 0.5:
+                    self._tracking_food = False
+        
         if food_collected > 0:
             self.food_collected_this_episode += food_collected
             print(f"Food collected! Total this episode: {self.food_collected_this_episode}")
@@ -165,7 +205,7 @@ class RoboboIREnv(gym.Env):
         terminated = False
         truncated = bool(self._step_count >= self._max_steps)
         return next_state, reward, terminated, truncated, {"food_collected": food_collected}
-
+      
     def close(self):
         if isinstance(self.rob, SimulationRobobo):
             self.rob.stop_simulation()
