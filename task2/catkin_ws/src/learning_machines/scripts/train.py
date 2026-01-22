@@ -273,7 +273,8 @@ def main():
             
             agent.replay_buffer.add(obs, a, reward, next_obs, done or truncated)
             loss_dict = agent.train_step()
-            
+                
+            # Track losses (SAC-specific)
             # Track losses (SAC-specific)
             if loss_dict:
                 if isinstance(loss_dict, dict):
@@ -282,6 +283,14 @@ def main():
                     episode_alphas.append(loss_dict.get("alpha", agent.alpha))
                     episode_replay_buffer_sizes.append(loss_dict.get("replay_buffer_size", 0))
                     loss = loss_dict.get("critic_loss", 0)  # For backward compatibility
+                    
+                    # Extract Q-values from train_step() return
+                    q1_val = loss_dict.get("q1_value")
+                    q2_val = loss_dict.get("q2_value")
+                    if q1_val is not None:
+                        episode_q1_values.append(q1_val)
+                    if q2_val is not None:
+                        episode_q2_values.append(q2_val) # For backward compatibility
                 else:
                     # Handle old format (just float)
                     episode_critic_losses.append(loss_dict)
@@ -375,7 +384,7 @@ def main():
             
             # SAC-specific metrics
             "alpha": float(np.mean(episode_alphas)) if episode_alphas else agent.alpha,
-            "replay_buffer_utilization": float(np.mean(episode_replay_buffer_sizes) / agent.replay_buffer.buffer.maxlen * 100) if episode_replay_buffer_sizes else 0.0,
+            "replay_buffer_utilization": float((np.mean(episode_replay_buffer_sizes) / agent.replay_buffer.buffer.maxlen) * 100) if episode_replay_buffer_sizes else 0.0,
             
             # Action space statistics - sampled actions
             **action_stats,

@@ -18,6 +18,7 @@ from robobo_interface import HardwareRobobo, SimulationRobobo
 from learning_machines import RoboboIREnv, SACAgent
 
 AGENT = "sac"
+
 MODEL_PATH = "/root/results/sac_simulation_21-01-2026_09-42-07/sac_model_final.h5"
 NUM_EPISODES = 20
 MAX_STEPS = 100
@@ -321,8 +322,10 @@ def main():
         raise ValueError("Pass --hardware or --simulation")
     mode = sys.argv[1]
     if mode == "--hardware":
-        rob = HardwareRobobo(camera=False)
+        rob = HardwareRobobo(camera=True)
         hw_type = "hardware"
+        
+        rob.set_phone_tilt_blocking(109, 100) # to see food
     elif mode == "--simulation":
         rob = SimulationRobobo()
         hw_type = "simulation"

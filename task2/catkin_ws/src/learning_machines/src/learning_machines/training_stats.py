@@ -14,11 +14,23 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
     food_collected = [s.get('food_collected', 0) for s in stats]
     
     # Losses with min/max
+   
     losses = [s.get('mean_loss', 0) for s in stats if s.get('mean_loss') is not None]
     loss_mins = [s.get('min_loss', 0) for s in stats if s.get('min_loss') is not None]
     loss_maxs = [s.get('max_loss', 0) for s in stats if s.get('max_loss') is not None]
     loss_episodes = [s['episode'] for s in stats if s.get('mean_loss') is not None]
-    
+
+    # Normalize losses by episode 0 loss for better visualization
+    if losses:
+        baseline = losses[0]
+        if baseline > 1e-6:  # Avoid division by zero or very small numbers
+            normalized_losses = [l / baseline for l in losses]
+            normalized_loss_mins = [l / baseline for l in loss_mins] if loss_mins else []
+            normalized_loss_maxs = [l / baseline for l in loss_maxs] if loss_maxs else []
+            # Use normalized values for plotting
+            losses = normalized_losses
+            loss_mins = normalized_loss_mins
+            loss_maxs = normalized_loss_maxs
     # SAC-specific losses
     actor_losses = [s.get('actor_loss_mean', 0) for s in stats if s.get('actor_loss_mean') is not None]
     critic_losses = [s.get('critic_loss_mean', 0) for s in stats if s.get('critic_loss_mean') is not None]
@@ -432,7 +444,7 @@ def plot_training_statistics(stats, results_dir, timestamp, agent_type):
         ax.set_xlabel('Episode', fontsize=12)
         ax.set_ylabel('Loss', fontsize=12)
         ax.set_title('Actor vs Critic Loss - SAC', fontsize=14, fontweight='bold')
-        ax.set_yscale('log')
+        ax.set_yscale('linear')
         ax.legend(fontsize=9)
         ax.grid(True, alpha=0.3)
         plt.tight_layout()

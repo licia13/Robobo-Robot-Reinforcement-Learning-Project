@@ -4,6 +4,8 @@ import matplotlib.pyplot as plt
 import cv2
 import sys
 
+from robobo_interface import HardwareRobobo, SimulationRobobo
+
 from learning_machines.env import RoboboIREnv
 from robobo_interface import SimulationRobobo, HardwareRobobo
 import os
@@ -25,7 +27,7 @@ env = RoboboIREnv(rob=rob)
 
 obs, _ = env.reset()
 
-rob.set_phone_tilt_blocking(109, 100)
+rob.set_phone_tilt_blocking(110, 100)
 
 # Rollout forward
 n_steps = 20
@@ -80,3 +82,34 @@ plt.tight_layout()
 plot_path = os.path.join(results_dir, 'states.png')
 plt.savefig(plot_path)
 print(f"Saved plot to {plot_path}")
+
+
+
+
+if len(sys.argv) < 2:
+    raise ValueError("Pass --hardware or --simulation")
+mode = sys.argv[1]
+
+if mode == "--hardware":
+    rob = HardwareRobobo(camera=True)
+elif mode == "--simulation":
+    rob = SimulationRobobo()
+else:
+    raise ValueError("Invalid mode")
+
+print("Displaying robot camera feed. Press 'q' to quit...")
+
+try:
+    while True:
+        image = rob.read_image_front()
+        if image is not None:
+            cv2.imshow('Robot Camera', image)
+            if cv2.waitKey(1) & 0xFF == ord('q'):
+                break
+        else:
+            print("No image received")
+            break
+except KeyboardInterrupt:
+    print("\nStopped by user")
+finally:
+    cv2.destroyAllWindows()

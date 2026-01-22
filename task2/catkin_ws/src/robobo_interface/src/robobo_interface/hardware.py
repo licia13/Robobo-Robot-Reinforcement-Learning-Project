@@ -290,6 +290,26 @@ class HardwareRobobo(IRobobo):
 
     def read_image_front(self) -> NDArray[numpy.uint8]:
         """Get the image from the front camera as a numpy array in cv2 format.
+        
+        You can, for example, write this image to file with:
+        https://docs.opencv.org/3.4/d4/da8/group__imgcodecs.html#gabbc7ef1aa2edfaa87772f1202d67e0ce
+        """
+        if not self._enable_camera:
+            raise ValueError("Camera is disabled")
+
+        # Retrieve last image from image topic with timeout
+        self._receiving_image_front = None
+        timeout = 2.0  # 2 second timeout
+        elapsed = 0.0
+        while self._receiving_image_front is None:
+            if elapsed >= timeout:
+                raise TimeoutError(f"Camera image not received within {timeout}s. Check if Robobo app camera is enabled.")
+            self.sleep(0.002)
+            elapsed += 0.002
+        image = self._receiving_image_front
+        self._receiving_image_front = None
+        return image
+        """Get the image from the front camera as a numpy array in cv2 format.
 
         You can, for example, write this image to file with:
         https://docs.opencv.org/3.4/d4/da8/group__imgcodecs.html#gabbc7ef1aa2edfaa87772f1202d67e0ce

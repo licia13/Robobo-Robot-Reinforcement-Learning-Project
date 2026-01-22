@@ -11,8 +11,8 @@ import random
 MAX_SPEED_SIM = 10
 TURN_SPEED_SIM = 5
 
-MAX_SPEED_HW = 40
-TURN_SPEED_HW = 20
+MAX_SPEED_HW = 100
+TURN_SPEED_HW = 50
 
 # Sensor values
 # These values were not working properly
@@ -72,7 +72,8 @@ class RoboboIREnv(gym.Env):
         # Continuous action space: [left_wheel_speed, right_wheel_speed]
         # Normalized to [-1, 1], will be scaled to actual speeds
         self.max_speed = MAX_SPEED_SIM if isinstance(self.rob, SimulationRobobo) else MAX_SPEED_HW
-        self.action_duration = 20  # milliseconds
+        
+        self.action_duration = 20 if isinstance(self.rob, SimulationRobobo) else 300
         
         # Image detection bands (K blocks divided horizontally)
         self.num_image_detection_bands = 5
@@ -101,7 +102,7 @@ class RoboboIREnv(gym.Env):
             self.rob.play_simulation()
           
             # Set phone tilt to see food
-            self.rob.set_phone_tilt_blocking(90, 100)
+            self.rob.set_phone_tilt_blocking(109, 100)
 
             # Reset wheel encoders
             self.rob.reset_wheels()
@@ -250,11 +251,19 @@ class RoboboIREnv(gym.Env):
         action: [left_speed, right_speed] in range [-1, 1]
         """
         # Scale normalized actions to actual speed range
-        left_speed = - int(action[0] * self.max_speed)
-        right_speed = - int(action[1] * self.max_speed)
+        # For hardware, don't negate (positive = forward)
+        # For simulation, negate to match simulation convention
+        if self.instance == "hardware":
+            left_speed = int(action[0] * self.max_speed)
+            right_speed = int(action[1] * self.max_speed)
+        else:
+            left_speed = - int(action[0] * self.max_speed)
+            right_speed = - int(action[1] * self.max_speed)
         
         # Execute movement
         self.rob.move_blocking(left_speed, right_speed, self.action_duration)
+
+
 
     def detect_collision(self, state: np.ndarray, threshold: Optional[float] = None) -> bool:
         """Detect collision given normalized state (uses 0-1 scale)."""
@@ -307,13 +316,37 @@ class RoboboIREnv(gym.Env):
 
         # Reward for going forward
         reward += max(0, action[0] + action[1])
-        
+        reward = reward / 10.0 
         return float(reward)
-
     def compute_reward_hardware(self, state: np.ndarray, action: np.ndarray, 
                                  collision: bool, food_collected: int = 0) -> float:
         """Hardware reward (food collection not available, focus on green detection)."""
-        pass
+        reward = 0.0
+        
+        # Bonus for detecting green (sum all K detection bands)
+        if self.num_image_detection_bands != 5:
+            raise ValueError("Reward function assumes 5 green detection bands")
+        green_bonus = state[8] + 4 * state[9] + 10 * state[10] + 4 * state[11] + state[12]
+        reward += 0.5 * green_bonus
+        
+        # Small penalty for proximity to obstacles (decreases with more green detected)
+        obstacle_penalty = np.mean(state[:8] ** 2)
+        green_presence = np.sum(state[8:])  # Sum of green detection bands
+        green_presence = min(green_presence, 1.0)
+        adjusted_obstacle_penalty = obstacle_penalty * (1.0 - green_presence)
+        reward -= 0.5 * adjusted_obstacle_penalty
+        
+        # Penalty for collision
+        if collision:
+            reward -= np.sum(state[:8] ** 4)
+        
+        # Penalty for turning
+        reward += 2.0 * action[0] * action[1]
+
+        # Reward for going forward
+        reward += max(0, action[0] + action[1])
+        reward = reward / 10.0 
+        return float(reward)
 
     @staticmethod
     def test_env(mode: str = "--simulation", actions: list = None) -> None:
@@ -324,7 +357,7 @@ class RoboboIREnv(gym.Env):
         from robobo_interface import SimulationRobobo, HardwareRobobo
 
         if mode == "--hardware":
-            rob = HardwareRobobo(camera=False)
+            rob = HardwareRobobo(camera=True)
         else:
             rob = SimulationRobobo()
 

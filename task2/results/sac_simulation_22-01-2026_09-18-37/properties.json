@@ -1,0 +1,16 @@
+{
+  "algorithm": "SAC_Continuous",
+  "state_dim": 13,
+  "action_dim": 2,
+  "learning_rate": 9.999999747378752e-05,
+  "gamma": 0.99,
+  "tau": 0.01,
+  "alpha": 0.1,
+  "batch_size": 64,
+  "replay_buffer_size": 100000,
+  "num_episodes": 20,
+  "num_steps": 100,
+  "init_model_path": null,
+  "instance": "simulation",
+  "num_image_detection_bands": 5
+}
