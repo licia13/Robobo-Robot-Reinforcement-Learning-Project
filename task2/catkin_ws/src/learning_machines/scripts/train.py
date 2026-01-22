@@ -137,7 +137,7 @@ def main():
     else:
         raise ValueError("Invalid mode")
 
-    num_episodes = 20
+    num_episodes = 100
     max_steps = 100
 
     env = RoboboIREnv(rob=rob, max_steps=max_steps)
@@ -273,13 +273,16 @@ def main():
             
             agent.replay_buffer.add(obs, a, reward, next_obs, done or truncated)
             loss_dict = agent.train_step()
-                
-            # Track losses (SAC-specific)
-            # Track losses (SAC-specific)
+            
+            # Track losses
             if loss_dict:
                 if isinstance(loss_dict, dict):
                     episode_critic_losses.append(loss_dict.get("critic_loss", 0))
                     episode_actor_losses.append(loss_dict.get("actor_loss", 0))
+
+                    print(f"Actor Loss: {loss_dict.get('actor_loss', 0):.4f}")
+                    print(f"Critic Loss: {loss_dict.get('critic_loss', 0):.4f}")
+
                     episode_alphas.append(loss_dict.get("alpha", agent.alpha))
                     episode_replay_buffer_sizes.append(loss_dict.get("replay_buffer_size", 0))
                     loss = loss_dict.get("critic_loss", 0)  # For backward compatibility

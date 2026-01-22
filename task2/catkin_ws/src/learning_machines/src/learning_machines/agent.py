@@ -79,7 +79,7 @@ class SACAgent:
     def __init__(
             self, state_dim: int, action_dim: int,
             lr=1e-4, gamma=0.99, tau=0.005, alpha=0.1,
-            batch_size=64, replay_size=100000,
+            batch_size=16, replay_size=100000,
         ):
         self.state_dim = state_dim
         self.action_dim = action_dim
@@ -99,7 +99,7 @@ class SACAgent:
         self.target_critic2.set_weights(self.critic2.get_weights())
 
         self.actor_opt = keras.optimizers.Adam(lr)
-        self.critic_opt = keras.optimizers.Adam(lr*0.5)
+        self.critic_opt = keras.optimizers.Adam(lr * 0.5)
         
         # Log std bounds for numerical stability
         self.log_std_min = -20
@@ -108,8 +108,8 @@ class SACAgent:
     def _build_actor(self):
         """Build actor network that outputs mean and log_std for Gaussian policy."""
         inp = layers.Input(shape=(self.state_dim,))
-        x = layers.Dense(256, activation='relu')(inp)
-        x = layers.Dense(256, activation='relu')(x)
+        x = layers.Dense(512, activation='tanh')(inp)
+        # x = layers.Dense(512, activation='tanh')(x)
         
         # Output mean and log_std for Gaussian distribution
         mean = layers.Dense(self.action_dim)(x)
@@ -125,8 +125,8 @@ class SACAgent:
         
         # Concatenate state and action
         x = layers.Concatenate()([state_input, action_input])
-        x = layers.Dense(256, activation='relu')(x)
-        x = layers.Dense(256, activation='relu')(x)
+        x = layers.Dense(512, activation='tanh')(x)
+        # x = layers.Dense(512, activation='tanh')(x)
         q_value = layers.Dense(1)(x)  # Single Q-value output
         
         return keras.Model([state_input, action_input], q_value)
