@@ -7,13 +7,6 @@ from typing import List, Optional
 from robobo_interface.datatypes import Position
 import random
 
-# Speeds
-MAX_SPEED_SIM = 10
-TURN_SPEED_SIM = 5
-
-MAX_SPEED_HW = 100
-TURN_SPEED_HW = 50
-
 # Sensor values
 # These values were not working properly
 HARDWARE_SENSOR_MAX_VALUES = [
@@ -71,18 +64,19 @@ class RoboboIREnv(gym.Env):
 
         # Continuous action space: [left_wheel_speed, right_wheel_speed]
         # Normalized to [-1, 1], will be scaled to actual speeds
-        self.max_speed = MAX_SPEED_SIM if isinstance(self.rob, SimulationRobobo) else MAX_SPEED_HW
+        self.max_speed = 100
         
-        self.action_duration = 20 if isinstance(self.rob, SimulationRobobo) else 300
+        self.action_duration = 100 if isinstance(self.rob, SimulationRobobo) else 300
         
-        # Image detection bands (K blocks divided horizontally)
-        self.num_image_detection_bands = 5
+        # Image detection: 5 green vertical bands + 5x5 red grid (25 blocks)
+        self.num_green_bands = 5
+        self.num_red_blocks = 25
         
         # Action space: continuous wheel speeds
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(2,), dtype=np.float32)
         
-        # Observation space: 8 IR sensors + K green detection bands
-        obs_size = 8 + self.num_image_detection_bands
+        # Observation space: 8 IR + 5 green bands + 25 red blocks
+        obs_size = 8 + self.num_green_bands + self.num_red_blocks
         self.observation_space = spaces.Box(low=0.0, high=1.0, shape=(obs_size,), dtype=np.float32)
         
         # Food collection tracking
@@ -153,7 +147,7 @@ class RoboboIREnv(gym.Env):
         
         # Get green detection before action (for hardware tracking)
         state_before = self.extract_state()
-        green_sum_before = np.sum(state_before[8:]) if len(state_before) > 8 else 0.0
+        green_sum_before = np.sum(state_before[8:13]) if len(state_before) > 13 else 0.0
         
         self.execute_action(action)
         next_state = self.extract_state()
@@ -167,7 +161,7 @@ class RoboboIREnv(gym.Env):
             food_collected = food_after - food_before
         else:
             # Hardware: detect food collection via green detection drop
-            green_sum_after = np.sum(next_state[8:]) if len(next_state) > 8 else 0.0
+            green_sum_after = np.sum(next_state[8:13]) if len(next_state) > 13 else 0.0
             
             # If green detection is high, start tracking
             if green_sum_after >= self._green_detection_threshold:
@@ -231,34 +225,27 @@ class RoboboIREnv(gym.Env):
         return normalized
 
     def _detect_green_in_image(self, image: np.ndarray) -> np.ndarray:
-        """Detect green color in image and return normalized values [0,1] for K horizontal blocks.
+        """Detect green color in image and return normalized values [0,1] for vertical bands.
         
-        Divides the image into K blocks horizontally and returns a detection value for each block.
-        Higher value means more green (food) detected in that block.
+        Divides the image into 5 vertical bands for green target area detection.
         """
         if image is None or image.size == 0:
-            return np.zeros(self.num_image_detection_bands, dtype=np.float32)
+            return np.zeros(self.num_green_bands, dtype=np.float32)
         
-        # Convert BGR to HSV
         hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
         
-        # Define range for green color in HSV
-        # Green hue is around 60 degrees (in OpenCV: 0-179 scale)
+        # Green hue range
         lower_green = np.array([40, 40, 40])
         upper_green = np.array([80, 255, 255])
-        
-        # Create mask for green pixels
         mask = cv2.inRange(hsv, lower_green, upper_green)
         
-        # Get image dimensions
         height, width = mask.shape
-        block_width = width // self.num_image_detection_bands
+        block_width = width // self.num_green_bands
         
-        # Calculate green ratio for each horizontal block
         green_values = []
-        for i in range(self.num_image_detection_bands):
+        for i in range(self.num_green_bands):
             start_col = i * block_width
-            end_col = (i + 1) * block_width if i < self.num_image_detection_bands - 1 else width
+            end_col = (i + 1) * block_width if i < self.num_green_bands - 1 else width
             
             block_mask = mask[:, start_col:end_col]
             block_size = block_mask.size
@@ -271,8 +258,47 @@ class RoboboIREnv(gym.Env):
         
         return np.array(green_values, dtype=np.float32)
 
+    def _detect_red_in_image(self, image: np.ndarray) -> np.ndarray:
+        """Detect red color in image and return normalized values [0,1] for 5x5 grid.
+        
+        Divides the image into 5x5 grid (25 blocks) and returns detection value for each block.
+        Returns flattened array in row-major order.
+        """
+        if image is None or image.size == 0:
+            return np.zeros(25, dtype=np.float32)
+        
+        hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+        
+        # Red color wraps around in HSV (0-10 and 170-180)
+        mask1 = cv2.inRange(hsv, np.array([0, 50, 50]), np.array([10, 255, 255]))
+        mask2 = cv2.inRange(hsv, np.array([170, 50, 50]), np.array([180, 255, 255]))
+        mask = cv2.bitwise_or(mask1, mask2)
+        
+        height, width = mask.shape
+        block_height = height // 5
+        block_width = width // 5
+        
+        red_values = []
+        for row in range(5):
+            for col in range(5):
+                start_row = row * block_height
+                end_row = (row + 1) * block_height if row < 4 else height
+                start_col = col * block_width
+                end_col = (col + 1) * block_width if col < 4 else width
+                
+                block_mask = mask[start_row:end_row, start_col:end_col]
+                block_size = block_mask.size
+                
+                if block_size > 0:
+                    red_ratio = np.sum(block_mask > 0) / block_size
+                    red_values.append(float(np.clip(red_ratio * 5.0, 0.0, 1.0)))
+                else:
+                    red_values.append(0.0)
+        
+        return np.array(red_values, dtype=np.float32)
+
     def extract_state(self) -> np.ndarray:
-        """Read IRs and camera, return state: 8 IRs + K green detection bands"""
+        """Read IRs and camera, return state: 8 IRs + 5 green bands + 25 red blocks"""
         ir_values = self.rob.read_irs()
 
         state = self.normalize_irs(ir_values, self.sensor_min_values, self.sensor_max_values)
@@ -280,10 +306,13 @@ class RoboboIREnv(gym.Env):
         try:
             image = self.rob.read_image_front()
             green_values = self._detect_green_in_image(image)
+            red_values = self._detect_red_in_image(image)
         except:
-            green_values = np.zeros(self.num_image_detection_bands, dtype=np.float32)
+            green_values = np.zeros(self.num_green_bands, dtype=np.float32)
+            red_values = np.zeros(self.num_red_blocks, dtype=np.float32)
         
         state.extend(green_values)
+        state.extend(red_values)
         return np.array(state, dtype=np.float32)
 
     def execute_action(self, action: np.ndarray) -> None:
@@ -323,70 +352,55 @@ class RoboboIREnv(gym.Env):
 
     def compute_reward_simulation(self, state: np.ndarray, action: np.ndarray, 
                                    collision: bool, food_collected: int = 0) -> float:
-        """Reward for food collection task.
-        - Large positive reward for collecting food
-        - Penalty for collision
-        - Bonus for approaching green (food)
-        - Penalty for turning when nothing is being sensed
+        """Two-phase reward for red object pushing.
+        g=0: Approach red object (maximize red detection)
+        g=1: Push red towards green area quickly without losing object
         """
-        reward = 0.0
+        green_bands = state[8:13]  # 5 green vertical bands
+        red_grid = state[13:38].reshape(5, 5)  # 5x5 red grid
+        red_total = np.sum(red_grid)
         
-        # Huge reward for collecting food
-        if food_collected > 0:
-            reward += 10.0 * food_collected
-
-        # Bonus for detecting green (sum all K detection bands)
-        if self.num_image_detection_bands != 5:
-            raise ValueError("Reward function assumes 5 green detection bands")
-        green_bonus = state[8] + 4 * state[9] + 10 * state[10] + 4 * state[11] + state[12]
-        reward += 0.5 * green_bonus
+        # Weight matrix prioritizing lower-middle square [4, 2]
+        # Higher weights near target position, decreasing with distance
+        weight_matrix = np.array([
+            [0, 0, 1, 0, 0],
+            [0, 1, 2, 1, 0],
+            [1, 2, 4, 2, 1],
+            [2, 4, 6, 4, 2],
+            [4, 6, 10, 6, 4]
+        ])
         
-        # Small penalty for proximity to obstacles (decreases with more green detected)
-        obstacle_penalty = np.mean(state[:8] ** 2)
-        green_presence = np.sum(state[8:])  # Sum of green detection bands
-        green_presence = min(green_presence, 1.0)
-        adjusted_obstacle_penalty = obstacle_penalty * (1.0 - green_presence)
-        reward -= 0.5 * adjusted_obstacle_penalty
-        # Penalty for collision
+        # Determine phase based on red detection in high-weight positions (10 and 6)
+        # Weight 10: [4,2], Weight 6: [3,2], [4,1], [4,3]
+        high_weight_red = red_grid[4, 2] + red_grid[3, 2] + red_grid[4, 1] + red_grid[4, 3]
+        g = 1 if high_weight_red > 1.0 else 0
+        
+        if g == 0:
+            # Phase 1: Approach red object
+            reward = 5.0 * red_total
+            reward += 3.0 * -1 * (action[0] + action[1])  # High reward for forward motion
+            reward += 2.0 * action[0] * action[1]  # Bonus for aligned wheels (discourage turning)
+        else:
+            # Phase 2: Push towards green while positioning red in lower-middle
+            # Green detection reward (prioritize middle band)
+            green_bonus = green_bands[0] + 4*green_bands[1] + 10*green_bands[2] + 4*green_bands[3] + green_bands[4]
+            reward = 3.0 * green_bonus
+            
+            # Red positioning reward (weighted by position)
+            red_position_reward = np.sum(weight_matrix * red_grid)
+            reward += 2.0 * red_position_reward
+            
+            # High reward for going fast towards green
+            forward_speed = action[0] + action[1]
+            reward += 5.0 * max(0, forward_speed)
+            reward += 2.0 * action[0] * action[1]  # Bonus for aligned wheels
+        
+        # Penalties
         if collision:
-            reward -= np.sum(state[:8] ** 4)
+            reward -= 2.0
+        reward -= 0.1 * np.mean(state[:8])
         
-        # Penalty for turning
-        reward += 2.0 * action[0] * action[1]
-
-        # Reward for going forward
-        reward += max(0, action[0] + action[1])
-        reward = reward / 10.0 
-        return float(reward)
-    def compute_reward_hardware(self, state: np.ndarray, action: np.ndarray, 
-                                 collision: bool, food_collected: int = 0) -> float:
-        """Hardware reward (food collection not available, focus on green detection)."""
-        reward = 0.0
-        
-        # Bonus for detecting green (sum all K detection bands)
-        if self.num_image_detection_bands != 5:
-            raise ValueError("Reward function assumes 5 green detection bands")
-        green_bonus = state[8] + 4 * state[9] + 10 * state[10] + 4 * state[11] + state[12]
-        reward += 0.5 * green_bonus
-        
-        # Small penalty for proximity to obstacles (decreases with more green detected)
-        obstacle_penalty = np.mean(state[:8] ** 2)
-        green_presence = np.sum(state[8:])  # Sum of green detection bands
-        green_presence = min(green_presence, 1.0)
-        adjusted_obstacle_penalty = obstacle_penalty * (1.0 - green_presence)
-        reward -= 0.5 * adjusted_obstacle_penalty
-        
-        # Penalty for collision
-        if collision:
-            reward -= np.sum(state[:8] ** 4)
-        
-        # Penalty for turning
-        reward += 2.0 * action[0] * action[1]
-
-        # Reward for going forward
-        reward += max(0, action[0] + action[1])
-        reward = reward / 10.0 
-        return float(reward)
+        return float(reward / 10.0)
 
     @staticmethod
     def test_env(mode: str = "--simulation", actions: list = None) -> None:

@@ -138,7 +138,7 @@ def main():
         raise ValueError("Invalid mode")
 
     num_episodes = 100
-    max_steps = 100
+    max_steps = 200
 
     env = RoboboIREnv(rob=rob, max_steps=max_steps)
 
@@ -167,14 +167,15 @@ def main():
         "num_steps": int(max_steps),
         "init_model_path": INIT_MODEL_PATH,
         "instance": INSTANCE,
-        "num_image_detection_bands": int(env.num_image_detection_bands),
+        "num_green_bands": int(env.num_green_bands),
+        "num_red_blocks": int(env.num_red_blocks),
     }
     with open(os.path.join(results_dir, "properties.json"), "w") as f:
         json.dump(properties, f, indent=2)
 
     log_file_path = os.path.join(results_dir, f"training_log_{ts}.txt")
     log_file = open(log_file_path, 'w')
-    log_file.write(f"Training Log - Episode | Step | State | Green Detection Bands | Action | Distribution Params\n")
+    log_file.write(f"Training Log - Episode | Step | State | Green Bands | Red Grid (5x5) | Action | Distribution Params\n")
     log_file.write("=" * 200 + "\n")
 
     # Set phone tilt to see food
@@ -197,6 +198,7 @@ def main():
         episode_states = []
         episode_ir_values = []
         episode_green_values = []
+        episode_red_values = []
         episode_rewards_per_step = []
         episode_q_values = []
         episode_q1_values = []
@@ -227,13 +229,15 @@ def main():
             # Track states and observations
             episode_states.append(obs.copy())
             episode_ir_values.append(obs[:8].copy())
-            num_bands = env.num_image_detection_bands
-            episode_green_values.append(obs[8:8+num_bands].copy())
+            episode_green_values.append(obs[8:13].copy())  # 5 green bands
+            episode_red_values.append(obs[13:38].copy())  # 25 red blocks
             
             # Format state as readable string
             state_str = "[" + ", ".join([f"{s:.3f}" for s in obs[:8]]) + "]"
-            green_bands = obs[8:8+num_bands]
-            green_str = "[" + ", ".join([f"{g:.3f}" for g in green_bands]) + "]"
+            green_bands = obs[8:13]
+            green_str = "[" + ", ".join([f"{g:.2f}" for g in green_bands]) + "]"
+            red_grid = obs[13:38]
+            red_str = "[" + ", ".join([f"{r:.2f}" for r in red_grid]) + "]"
 
             # Format action as readable string
             action_str = f"[L:{a[0]:.3f}, R:{a[1]:.3f}]"
@@ -244,14 +248,16 @@ def main():
             # Print to screen
             print(f"\n--- Episode {ep+1} | Step {t+1} ---")
             print(f"State (IRs): {state_str}")
-            print(f"Green Detection Bands: {green_str}")
+            print(f"Green Bands: {green_str}")
+            print(f"Red Grid: {red_str}")
             print(f"Action (wheel speeds): {action_str}")
             print(f"Policy Distribution: {dist_str}")
             
             # Write to log file
             log_file.write(f"Episode {ep+1} | Step {t+1} | ")
             log_file.write(f"State: {state_str} | ")
-            log_file.write(f"Green Bands: {green_str} | ")
+            log_file.write(f"Green: {green_str} | ")
+            log_file.write(f"Red: {red_str} | ")
             log_file.write(f"Action: {action_str} | ")
             log_file.write(f"Dist: {dist_str}\n")
             log_file.flush()
@@ -307,7 +313,6 @@ def main():
             
             obs = next_obs
             total_reward += reward
-            rob.sleep(0.2)
             if done or truncated:
                 print(f"Episode finished after {t+1} timesteps")
                 break
@@ -319,6 +324,7 @@ def main():
         # Compute statistics from tracked data
         episode_ir_array = np.array(episode_ir_values) if episode_ir_values else np.array([])
         episode_green_array = np.array(episode_green_values) if episode_green_values else np.array([])
+        episode_red_array = np.array(episode_red_values) if episode_red_values else np.array([])
         episode_rewards_array = np.array(episode_rewards_per_step) if episode_rewards_per_step else np.array([])
         
         # Store comprehensive statistics
@@ -364,7 +370,7 @@ def main():
             "max_ir_per_sensor": [float(x) for x in np.max(episode_ir_array, axis=0)] if len(episode_ir_array) > 0 else [],
             "min_ir_per_sensor": [float(x) for x in np.min(episode_ir_array, axis=0)] if len(episode_ir_array) > 0 else [],
             
-            # Green detection statistics
+            # Green detection statistics (5 vertical bands)
             "mean_green_detection": float(np.mean(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
             "max_green_detection": float(np.max(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
             "min_green_detection": float(np.min(episode_green_array)) if len(episode_green_array) > 0 else 0.0,
@@ -372,6 +378,15 @@ def main():
             "mean_green_per_band": [float(x) for x in np.mean(episode_green_array, axis=0)] if len(episode_green_array) > 0 else [],
             "max_green_per_band": [float(x) for x in np.max(episode_green_array, axis=0)] if len(episode_green_array) > 0 else [],
             "min_green_per_band": [float(x) for x in np.min(episode_green_array, axis=0)] if len(episode_green_array) > 0 else [],
+            
+            # Red detection statistics (5x5 grid)
+            "mean_red_detection": float(np.mean(episode_red_array)) if len(episode_red_array) > 0 else 0.0,
+            "max_red_detection": float(np.max(episode_red_array)) if len(episode_red_array) > 0 else 0.0,
+            "min_red_detection": float(np.min(episode_red_array)) if len(episode_red_array) > 0 else 0.0,
+            "red_detection_std": float(np.std(episode_red_array)) if len(episode_red_array) > 0 else 0.0,
+            "mean_red_per_block": [float(x) for x in np.mean(episode_red_array, axis=0)] if len(episode_red_array) > 0 else [],
+            "max_red_per_block": [float(x) for x in np.max(episode_red_array, axis=0)] if len(episode_red_array) > 0 else [],
+            "min_red_per_block": [float(x) for x in np.min(episode_red_array, axis=0)] if len(episode_red_array) > 0 else [],
             
             # Reward per step statistics
             "mean_reward_per_step": float(np.mean(episode_rewards_array)) if len(episode_rewards_array) > 0 else 0.0,
