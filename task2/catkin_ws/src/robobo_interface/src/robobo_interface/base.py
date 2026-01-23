@@ -229,6 +229,7 @@ class IRobobo(ABC):
         """
         ...
 
+
     def perform_blocking(self, f: Callable[[], int]) -> None:
         """Perform a function in a blocking manner.
         Which is to say, only return once the action is completed.
@@ -242,8 +243,18 @@ class IRobobo(ABC):
         f: Callable[[], int]. Some function to call that retuns a blockid.
         """
         blockid = f()
+        timeout = 5.0  # 5 second timeout
+        elapsed = 0.0
         while self.is_blocked(blockid):
+            if elapsed >= timeout:
+                import warnings
+                warnings.warn(f"Blocking action {blockid} timed out after {timeout}s. Robot may not be responding. Continuing anyway.")
+                # Force remove from blocked set to continue
+                if hasattr(self, '_used_pids'):
+                    self._used_pids.discard(blockid)
+                break
             self.sleep(0.002)
+            elapsed += 0.002
 
     @abstractmethod
     def is_blocked(self, blockid: int) -> bool:

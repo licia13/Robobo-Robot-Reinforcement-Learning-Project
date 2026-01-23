@@ -8,5 +8,5 @@ export OPENCV_IO_ENABLE_OPENEXR=0
 export OPENCV_IO_ENABLE_OPENEXR=0
 
 # rosrun learning_machines train.py "$@"
-rosrun learning_machines train.py "$@"
+rosrun learning_machines validation.py "$@"
 # rosrun learning_machines test_green.py "$@"

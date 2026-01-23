@@ -7,16 +7,21 @@ from tensorflow.keras import layers
 from collections import deque
 
 class ReplayBuffer:
-    """Experience Replay Buffer for DQN Agent."""
-    def __init__(self, capacity: int = 10000):
+    """Experience Replay Buffer with sliding window."""
+    def __init__(self, capacity: int = 10000, window_size: int = 5000):
         self.buffer = deque(maxlen=capacity)
+        self.window_size = window_size  # Only sample from recent N experiences
     
     def add(self, state: np.ndarray, action: int, reward: float,
             next_state: np.ndarray, done: bool) -> None:
         self.buffer.append((state, action, reward, next_state, done))
     
     def sample(self, batch_size: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        batch = random.sample(self.buffer, min(batch_size, len(self.buffer)))
+        # Only sample from recent window_size experiences
+        sample_size = min(batch_size, len(self.buffer), self.window_size)
+        recent_buffer = list(self.buffer)[-self.window_size:] if len(self.buffer) > self.window_size else list(self.buffer)
+        batch = random.sample(recent_buffer, sample_size)
+        
         states = np.array([e[0] for e in batch])
         actions = np.array([e[1] for e in batch])
         rewards = np.array([e[2] for e in batch])
@@ -24,10 +29,9 @@ class ReplayBuffer:
         dones = np.array([e[4] for e in batch])
         
         return states, actions, rewards, next_states, dones
-    
+
     def __len__(self) -> int:
         return len(self.buffer)
-
 
 def create_q_network(state_dim: int = 8, num_actions: int = 6) -> keras.Model:
     """
@@ -74,8 +78,8 @@ class SACAgent:
     """
     def __init__(
             self, state_dim: int, action_dim: int,
-            lr=3e-4, gamma=0.99, tau=0.005, alpha=0.1,
-            batch_size=64, replay_size=100000,
+            lr=1e-4, gamma=0.99, tau=0.005, alpha=0.1,
+            batch_size=16, replay_size=100000,
         ):
         self.state_dim = state_dim
         self.action_dim = action_dim
@@ -83,8 +87,7 @@ class SACAgent:
         self.tau = tau
         self.alpha = alpha  # Entropy coefficient - can be modified during training
         self.batch_size = batch_size
-
-        self.replay_buffer = ReplayBuffer(replay_size)
+        self.replay_buffer = ReplayBuffer(replay_size, window_size=1000)
 
         # networks
         self.actor = self._build_actor()
@@ -96,7 +99,7 @@ class SACAgent:
         self.target_critic2.set_weights(self.critic2.get_weights())
 
         self.actor_opt = keras.optimizers.Adam(lr)
-        self.critic_opt = keras.optimizers.Adam(lr)
+        self.critic_opt = keras.optimizers.Adam(lr * 0.5)
         
         # Log std bounds for numerical stability
         self.log_std_min = -20
@@ -146,7 +149,7 @@ class SACAgent:
         
         return action.numpy()[0]
 
-    def train_step(self) -> Optional[float]:
+    def train_step(self) -> Optional[dict]:
         if len(self.replay_buffer) < self.batch_size:
             return None
 
@@ -176,10 +179,12 @@ class SACAgent:
         # Target Q-values for next state
         target_q1_next = self.target_critic1([next_states, next_actions], training=False)
         target_q2_next = self.target_critic2([next_states, next_actions], training=False)
+        # Clip Q-values to prevent explosion
+        target_q1_next = tf.clip_by_value(target_q1_next, -1000, 1000)
+        target_q2_next = tf.clip_by_value(target_q2_next, -1000, 1000)
         target_q_next = tf.minimum(target_q1_next, target_q2_next)
-        
         # Soft Q-value: E[Q] - alpha * H (entropy term)
-        next_value = target_q_next - self.alpha * next_log_probs
+        next_value = target_q_next + self.alpha * next_log_probs
         
         # TD target
         y = rewards + self.gamma * (1 - dones) * next_value
@@ -193,6 +198,8 @@ class SACAgent:
         
         critic_vars = self.critic1.trainable_variables + self.critic2.trainable_variables
         grads = tape.gradient(c_loss, critic_vars)
+        # Clip gradients
+        grads = [tf.clip_by_norm(g, 1.0) for g in grads]
         self.critic_opt.apply_gradients(zip(grads, critic_vars))
 
         # Update actor
@@ -220,15 +227,23 @@ class SACAgent:
             a_loss = tf.reduce_mean(self.alpha * log_probs - q_pi)
         
         actor_grads = tape.gradient(a_loss, self.actor.trainable_variables)
+        # Clip gradients 
+        actor_grads = [tf.clip_by_norm(g, 1.0) for g in actor_grads]
         self.actor_opt.apply_gradients(zip(actor_grads, self.actor.trainable_variables))
-
-        # Soft update target networks
+            # Soft update target networks
         for var, tgt in zip(self.critic1.variables, self.target_critic1.variables):
             tgt.assign(self.tau * var + (1 - self.tau) * tgt)
         for var, tgt in zip(self.critic2.variables, self.target_critic2.variables):
             tgt.assign(self.tau * var + (1 - self.tau) * tgt)
 
-        return float(c_loss.numpy())
+        return {
+            "critic_loss": float(c_loss.numpy()),
+            "actor_loss": float(a_loss.numpy()),
+            "q1_value": float(tf.reduce_mean(q1).numpy()),
+            "q2_value": float(tf.reduce_mean(q2).numpy()),
+            "alpha": float(self.alpha),
+            "replay_buffer_size": len(self.replay_buffer)
+        }
 
     def save_model(self, filepath: str) -> None:
         """Save actor model."""

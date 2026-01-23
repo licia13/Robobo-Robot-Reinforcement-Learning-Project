@@ -83,6 +83,18 @@ def plot_from_json(json_path):
             except (TypeError, ValueError):
                 pass
     
+    actor_losses = []
+    critic_losses = []
+    ac_loss_episodes = []
+    for i, s in enumerate(stats):
+        if s.get('actor_loss_mean') is not None and s.get('critic_loss_mean') is not None:
+            try:
+                actor_losses.append(float(s['actor_loss_mean']))
+                critic_losses.append(float(s['critic_loss_mean']))
+                ac_loss_episodes.append(i)
+            except (TypeError, ValueError):
+                pass
+
     # Create figure
     fig, axes = plt.subplots(2, 3, figsize=(18, 10))
     fig.suptitle('Training Statistics - DQN', fontsize=16)
@@ -118,7 +130,15 @@ def plot_from_json(json_path):
     
     # 4. Loss
     ax4 = axes[1, 0]
-    if losses and len(losses) > 0:
+    if actor_losses and critic_losses and len(actor_losses) > 0:
+        ax4.plot(ac_loss_episodes, actor_losses, alpha=0.7, color='blue', marker='o', markersize=3, label='Actor Loss')
+        ax4.plot(ac_loss_episodes, critic_losses, alpha=0.7, color='red', marker='o', markersize=3, label='Critic Loss')
+        ax4.set_xlabel('Episode')
+        ax4.set_ylabel('Loss')
+        ax4.set_title('Actor & Critic Loss')
+        ax4.legend()
+        ax4.set_yscale('log')
+    elif losses and len(losses) > 0:
         ax4.plot(loss_episodes, losses, alpha=0.5, color='purple', marker='o', markersize=3)
         ax4.set_xlabel('Episode')
         ax4.set_ylabel('Loss')
@@ -158,6 +178,22 @@ def plot_from_json(json_path):
     plt.savefig(plot_path, dpi=150, bbox_inches='tight')
     print(f"\nSaved plot to: {plot_path}")
     
+    # Separate actor/critic loss plot
+    if actor_losses and critic_losses:
+        fig2, ax = plt.subplots(figsize=(10, 6))
+        ax.plot(ac_loss_episodes, actor_losses, alpha=0.7, color='blue', marker='o', markersize=3, label='Actor Loss')
+        ax.plot(ac_loss_episodes, critic_losses, alpha=0.7, color='red', marker='o', markersize=3, label='Critic Loss')
+        ax.set_xlabel('Episode')
+        ax.set_ylabel('Loss')
+        ax.set_title('Actor & Critic Loss')
+        ax.set_yscale('log')
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        loss_plot_path = json_path_obj.parent / f"loss_{json_path_obj.stem}.png"
+        plt.figure(fig2.number)
+        plt.savefig(loss_plot_path, dpi=150, bbox_inches='tight')
+        print(f"Saved loss plot to: {loss_plot_path}")
+    
     # Print summary
     print("\n" + "="*60)
     print("SUMMARY STATISTICS")
@@ -181,10 +217,10 @@ def plot_from_json(json_path):
     plt.show()
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python plot_stats.py <path_to_stats.json>")
-        print("Example: python plot_stats.py ../../results/dqn_visibility/stats_20260115_123943.json")
-        sys.exit(1)
+    # if len(sys.argv) < 2:
+    #     print("Usage: python plot_stats.py <path_to_stats.json>")
+    #     print("Example: python plot_stats.py ../../results/dqn_visibility/stats_20260115_123943.json")
+    #     sys.exit(1)
     
-    json_path = sys.argv[1]
+    json_path = "../../../../results/sac_simulation_21-01-2026_14-48-07/stats_21-01-2026_14-48-07.json"
     plot_from_json(json_path)
