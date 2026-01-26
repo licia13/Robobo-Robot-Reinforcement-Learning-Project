@@ -187,12 +187,7 @@ class RoboboIREnv(gym.Env):
         if collision:
             print("Collision detected!")
         
-        reward_function = (
-            self.compute_reward_simulation
-            if self.instance == "simulation"
-            else self.compute_reward_hardware
-        )
-        reward = reward_function(next_state, action, collision, food_collected)
+        reward = self.compute_reward(next_state, action, collision, food_collected)
         
         # Do NOT terminate on collision; only truncate (time-limit) after max steps.
         self._step_count += 1
@@ -305,6 +300,7 @@ class RoboboIREnv(gym.Env):
         
         try:
             image = self.rob.read_image_front()
+            cv2.imwrite(f"/root/results/image.png", image)
             green_values = self._detect_green_in_image(image)
             red_values = self._detect_red_in_image(image)
         except:
@@ -350,7 +346,7 @@ class RoboboIREnv(gym.Env):
                 return 0
         return 0
 
-    def compute_reward_simulation(self, state: np.ndarray, action: np.ndarray, 
+    def compute_reward(self, state: np.ndarray, action: np.ndarray, 
                                    collision: bool, food_collected: int = 0) -> float:
         """Two-phase reward for red object pushing.
         g=0: Approach red object (maximize red detection)
@@ -358,7 +354,6 @@ class RoboboIREnv(gym.Env):
         """
         green_bands = state[8:13]  # 5 green vertical bands
         red_grid = state[13:38].reshape(5, 5)  # 5x5 red grid
-        red_total = np.sum(red_grid)
         
         # Weight matrix prioritizing lower-middle square [4, 2]
         # Higher weights near target position, decreasing with distance
@@ -370,37 +365,35 @@ class RoboboIREnv(gym.Env):
             [4, 6, 10, 6, 4]
         ])
         
-        # Determine phase based on red detection in high-weight positions (10 and 6)
-        # Weight 10: [4,2], Weight 6: [3,2], [4,1], [4,3]
-        high_weight_red = red_grid[4, 2] + red_grid[3, 2] + red_grid[4, 1] + red_grid[4, 3]
-        g = 1 if high_weight_red > 1.0 else 0
-        
-        if g == 0:
-            # Phase 1: Approach red object
-            reward = 5.0 * red_total
-            reward += 3.0 * -1 * (action[0] + action[1])  # High reward for forward motion
-            reward += 2.0 * action[0] * action[1]  # Bonus for aligned wheels (discourage turning)
-        else:
-            # Phase 2: Push towards green while positioning red in lower-middle
-            # Green detection reward (prioritize middle band)
-            green_bonus = green_bands[0] + 4*green_bands[1] + 10*green_bands[2] + 4*green_bands[3] + green_bands[4]
-            reward = 3.0 * green_bonus
-            
-            # Red positioning reward (weighted by position)
-            red_position_reward = np.sum(weight_matrix * red_grid)
-            reward += 2.0 * red_position_reward
-            
-            # High reward for going fast towards green
-            forward_speed = action[0] + action[1]
-            reward += 5.0 * max(0, forward_speed)
-            reward += 2.0 * action[0] * action[1]  # Bonus for aligned wheels
-        
-        # Penalties
+        reward = 0.0
+
+        # Phase 1: Red positioning reward (weighted by position)
+        red_position_reward = np.sum(weight_matrix * red_grid)
+        reward += red_position_reward
+
+        # Phase 2: Push towards green while positioning red in lower-middle
+        # Green detection reward (prioritize middle band)
+        green_bonus = (
+            green_bands[0]
+            + 4 * green_bands[1]
+            + 10 * green_bands[2]
+            + 4 * green_bands[3]
+            + green_bands[4]
+        )
+
+        reward += green_bonus
+
+        # High reward for going forward, low reward for turning, negative for reversing
+        reward -= (action[0] + action[1])
+        # Bonus for aligned wheels
+        reward += action[0] * action[1]
+
+        # Penalty for collision
         if collision:
-            reward -= 2.0
-        reward -= 0.1 * np.mean(state[:8])
-        
-        return float(reward / 10.0)
+            reward -= 10.0
+        reward -= 2.0 * np.mean(state[:8])
+
+        return float(reward / 100.0)
 
     @staticmethod
     def test_env(mode: str = "--simulation", actions: list = None) -> None:
