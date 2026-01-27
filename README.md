@@ -334,13 +334,13 @@ Located in `task2/results/`:
 - Review `quick_setup_macos.md` in each task directory
 - Check Docker logs: `docker logs <container_id>`
 
-## 📚 Additional Resources
+##  Additional Resources
 
 - [CoppeliaSim Documentation](https://www.coppeliarobotics.com/helpFiles/)
 - [Gymnasium Documentation](https://gymnasium.farama.org/)
 - [SAC Algorithm Paper](https://arxiv.org/abs/1801.01290)
 - [CLIP Vision Transformer](https://openai.com/research/clip)
 
-## 📝 License
+## License
 
 This project is part of the Learning Machines course. See individual task directories for specific licensing information.
