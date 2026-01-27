@@ -1,5 +1,5 @@
 
-## 📋 Table of Contents
+##  Table of Contents
 
 - [Overview](#overview)
 - [Project Structure](#project-structure)
@@ -11,7 +11,7 @@
 - [Results](#results)
 - [Troubleshooting](#troubleshooting)
 
-## 🎯 Overview
+##  Overview
 
 This project consists of three progressive tasks that demonstrate the implementation of reinforcement learning for robot control:
 
@@ -21,7 +21,7 @@ This project consists of three progressive tasks that demonstrate the implementa
 
 Each task builds upon the previous one, introducing more sophisticated techniques and capabilities.
 
-## 📁 Project Structure
+##  Project Structure
 
 ```
 Learning_machine/
@@ -40,7 +40,7 @@ Each task directory contains:
 - `requirements.txt` - Python dependencies
 - `Dockerfile` - Docker configuration for ROS environment
 
-## 🔧 Prerequisites
+##  Prerequisites
 
 ### Required Software
 
@@ -69,7 +69,7 @@ Each task directory contains:
 - Minimum 8GB RAM (16GB recommended)
 - Docker Desktop with sufficient resources allocated
 
-## 🚀 Task 0: Basic Setup and Robot Interface
+##  Task 0: Basic Setup and Robot Interface
 
 **Purpose**: Establish the foundation for robot interaction with both simulation and hardware.
 
@@ -111,7 +111,7 @@ Each task directory contains:
    zsh ./scripts/run_apple_sillicon.zsh --simulation
    ```
 
-## 🧠 Task 1: Reinforcement Learning with SAC
+##  Task 1: Reinforcement Learning with SAC
 
 **Purpose**: Implement reinforcement learning for obstacle avoidance using discrete action spaces.
 
@@ -166,7 +166,7 @@ Training results are saved in `task1/results/` including:
 - Training plots (`.png`)
 - Validation results
 
-## 👁️ Task 2: Vision-Based Food Collection
+##  Task 2: Vision-Based Food Collection
 
 **Purpose**: Extend Task 1 with continuous actions and vision transformer for food detection.
 
@@ -230,7 +230,7 @@ Training results are saved in `task1/results/` including:
   - +0.5 for ViT food score
   - -0.1 for obstacle proximity
 
-## 🏃 Quick Start
+##  Quick Start
 
 ### Complete Setup (macOS)
 
@@ -279,7 +279,7 @@ Training results are saved in `task1/results/` including:
    bash ./scripts/run.sh --simulation
    ```
 
-## 📊 Results
+## Results
 
 ### Task 1 Results
 
@@ -299,7 +299,7 @@ Located in `task2/results/`:
 - State visualization images
 - Food detection examples
 
-## 🔍 Troubleshooting
+##  Troubleshooting
 
 ### Common Issues
 
