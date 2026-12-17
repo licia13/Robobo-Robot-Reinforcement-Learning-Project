@@ -17,7 +17,7 @@ This project consists of three progressive tasks that demonstrate the implementa
 
 - **Task 0**: Basic robot interface setup and demonstration
 - **Task 1**: Discrete action space reinforcement learning using Soft Actor-Critic (SAC)
-- **Task 2**: Continuous action space with vision transformer (ViT) for food detection and collection
+- **Task 2**: Continuous action space with camera-based colour detection for food collection
 
 Each task builds upon the previous one, introducing more sophisticated techniques and capabilities.
 
@@ -27,7 +27,7 @@ Each task builds upon the previous one, introducing more sophisticated technique
 Learning_machine/
 ├── task0/          # Basic setup and robot interface
 ├── task1/          # SAC with discrete actions
-├── task2/          # SAC with continuous actions + ViT vision
+├── task2/          # SAC with continuous actions + colour-based vision
 ├── .venv/          # Python virtual environment
 └── README.md       # This file
 ```
@@ -168,30 +168,29 @@ Training results are saved in `task1/results/` including:
 
 ##  Task 2: Vision-Based Food Collection
 
-**Purpose**: Extend Task 1 with continuous actions and vision transformer for food detection.
+**Purpose**: Extend Task 1 with continuous actions and camera-based food detection.
 
 ### Features
 
 - **Continuous action space**: Normalized wheel speeds `[-1, 1]`
-- **Vision Transformer (ViT)**: Zero-shot image classification using CLIP
+- **Colour-based vision**: HSV thresholding of the camera image to detect green food (OpenCV)
 - **Enhanced state space**: 
   - 8 IR sensor values
-  - 3 green detection bands (horizontal image analysis)
-  - 1 ViT food score
+  - 5 green detection bands (share of green in 5 vertical strips of the image)
 - **Food collection task**: Collect green/red blocks in simulation
 - **Reward function**: Combines food collection, collision avoidance, and movement
 
 ### Algorithm Details
 
 - **Agent**: SAC with continuous actions (Gaussian policy)
-- **Vision**: CLIP-ViT for zero-shot food detection
+- **Vision**: HSV colour mask, averaged over 5 vertical image strips
 - **State Processing**: Multi-modal (IR sensors + image analysis)
 - **Action Space**: Continuous `[left_speed, right_speed]`
 
 ### Key Improvements Over Task 1
 
 1. **Continuous Control**: Smooth wheel speed control instead of discrete movements
-2. **Vision Integration**: Real-time food detection using transformer models
+2. **Vision Integration**: Real-time food detection from the camera with colour thresholds
 3. **Multi-modal State**: Combines proprioceptive (IR) and exteroceptive (vision) sensing
 4. **Task Complexity**: Food collection with reward shaping
 
@@ -209,26 +208,25 @@ Training results are saved in `task1/results/` including:
 
 2. **Test Vision Detection**:
    ```bash
-   # Test ViT food detection
-   python3 catkin_ws/src/learning_machines/scripts/test_vit.py
+   # Plot the values of the green detection bands
+   python3 catkin_ws/src/learning_machines/scripts/test_green.py
    ```
 
 ### Environment Details
 
-- **Observation Space**: `Box(0.0, 1.0, shape=(12,))`
+- **Observation Space**: `Box(0.0, 1.0, shape=(13,))`
   - 8 IR sensors (normalized)
-  - 3 green detection bands
-  - 1 ViT food score
+  - 5 green detection bands
 - **Action Space**: `Box(-1.0, 1.0, shape=(2,))`
   - Left wheel speed
   - Right wheel speed
 - **Reward Components**:
   - +10.0 per food item collected
-  - -5.0 for collisions
-  - +0.2 for forward movement
-  - +0.5 for green detection
-  - +0.5 for ViT food score
-  - -0.1 for obstacle proximity
+  - +0.5 x weighted green detection (centre strips count most)
+  - Penalty for obstacle proximity, reduced when green is visible
+  - Penalty for collisions, based on the IR readings
+  - Bonus for driving forward, penalty for turning
+  - The total is divided by 10
 
 ##  Quick Start
 
@@ -295,7 +293,7 @@ Located in `task1/results/`:
 ### Task 2 Results
 
 Located in `task2/results/`:
-- Vision transformer test outputs
+- Training and hardware runs
 - State visualization images
 - Food detection examples
 
@@ -323,10 +321,9 @@ Located in `task2/results/`:
    - Ensure phone and computer are on same network
    - Check Robobo app is running on phone
 
-5. **Vision Transformer Not Working**
-   - Install transformers library: `pip install transformers`
-   - Check internet connection (downloads model on first use)
+5. **Food Not Detected**
    - Verify image capture is working
+   - Adjust the green HSV thresholds in `env.py` to the lighting
 
 ### Getting Help
 
@@ -339,7 +336,6 @@ Located in `task2/results/`:
 - [CoppeliaSim Documentation](https://www.coppeliarobotics.com/helpFiles/)
 - [Gymnasium Documentation](https://gymnasium.farama.org/)
 - [SAC Algorithm Paper](https://arxiv.org/abs/1801.01290)
-- [CLIP Vision Transformer](https://openai.com/research/clip)
 
 ## License
 
